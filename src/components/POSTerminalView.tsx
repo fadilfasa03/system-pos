@@ -105,6 +105,12 @@ export default function POSTerminalView({
   });
 
   useEffect(() => {
+    if (customers.length > 0 && selectedCustomerId && !customers.some((c) => c.id === selectedCustomerId)) {
+      setSelectedCustomerId('00000000-0000-0000-0000-000000000000');
+    }
+  }, [customers, selectedCustomerId]);
+
+  useEffect(() => {
     if (cart.length > 0) {
       sessionStorage.setItem('fsrms_emergency_cart_backup', JSON.stringify({
         cart,
@@ -461,7 +467,9 @@ export default function POSTerminalView({
       quantity: item.quantity,
     }));
 
-    const finalCustomerId = CHECKOUT_V2_ENABLED ? null : selectedCustomerId;
+    const finalCustomerId = CHECKOUT_V2_ENABLED
+      ? null
+      : (selectedCustomerId || activeCustomer.id || '00000000-0000-0000-0000-000000000000');
     const finalCustomerName = CHECKOUT_V2_ENABLED ? null : activeCustomer.name;
     const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
 
@@ -472,6 +480,7 @@ export default function POSTerminalView({
       customer_name: finalCustomerName,
       customer_phone: finalCustomerPhone,
       processed_by: cleanCashierId,
+      shift_id: activeShift?.id || null,
       operator_name: activeShift?.operator_name || undefined,
       appointment_id: activeAppointmentId,
       discount_id: activeCustomer.discount_id || undefined,
@@ -499,13 +508,28 @@ export default function POSTerminalView({
     if (isOnline) {
       try {
         const { supabase } = await import('../lib/supabaseClient');
-        const { error: txErr } = await supabase.from('transactions').insert({
+
+        // Ensure active shift exists in DB before inserting transaction with shift_id FK
+        if (activeShift?.id) {
+          await supabase.from('cash_shifts').upsert({
+            id: activeShift.id,
+            cashier_id: activeShift.cashier_id || cleanCashierId,
+            operator_name: activeShift.operator_name || null,
+            starting_cash: activeShift.starting_cash ?? 0,
+            expected_cash: activeShift.expected_cash ?? activeShift.starting_cash ?? 0,
+            status: activeShift.status || 'Open',
+            start_time: activeShift.start_time || nowIso
+          }, { onConflict: 'id', ignoreDuplicates: true });
+        }
+
+        const txInsertPayload = {
           id: tx.id,
           session_id: tx.session_id,
           customer_id: tx.customer_id,
           customer_name: tx.customer_name,
           customer_phone: tx.customer_phone,
           processed_by: tx.processed_by,
+          shift_id: tx.shift_id || null,
           appointment_id: tx.appointment_id || null,
           discount_id: tx.discount_id || null,
           discount_amount: tx.discount_amount,
@@ -515,7 +539,20 @@ export default function POSTerminalView({
           status: 'Draft',
           total_amount: tx.total_amount,
           created_at: tx.created_at
-        });
+        };
+
+        let { error: txErr } = await supabase.from('transactions').insert(txInsertPayload);
+
+        // Auto-recover if customer_id does not exist in cloud DB (stale cached customer FK 23503)
+        if (txErr && txErr.code === '23503' && txErr.message?.includes('transactions_customer_id_fkey')) {
+          console.warn('[Checkout] customer_id not found in cloud DB, falling back to Walk-in Customer/Guest');
+          tx.customer_id = '00000000-0000-0000-0000-000000000000';
+          const retryRes = await supabase.from('transactions').insert({
+            ...txInsertPayload,
+            customer_id: '00000000-0000-0000-0000-000000000000'
+          });
+          txErr = retryRes.error;
+        }
 
         if (txErr) throw txErr;
 

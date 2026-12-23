@@ -321,11 +321,8 @@ async function backgroundSyncFlush() {
           throw new Error(`Service upsert failed [${response.status}]: ${errBody}`);
         }
 
-      } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
-        // FIX: Direct REST upsert ke tabel transactions.
-        // RPC upsert_transaction tidak ada di schema — gunakan Prefer: resolution=merge-duplicates
-        // agar operasi ini idempoten dan aman untuk retry.
-        response = await fetch(`${supabaseUrl}/rest/v1/transactions`, {
+      } else if (mut.type === 'CREATE_CASH_SHIFT') {
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_shifts`, {
           method: 'POST',
           headers: {
             ...headers,
@@ -333,20 +330,79 @@ async function backgroundSyncFlush() {
           },
           body: JSON.stringify({
             id: mut.payload.id,
-            customer_id: mut.payload.customer_id,
-            processed_by: mut.payload.processed_by,
-            appointment_id: mut.payload.appointment_id || null,
-            discount_id: mut.payload.discount_id || null,
-            discount_amount: mut.payload.discount_amount || 0,
-            payment_method: mut.payload.payment_method,
-            offline_sender: mut.payload.offline_sender || null,
-            offline_media: mut.payload.offline_media || null,
-            status: mut.payload.status || 'Done',
-            total_amount: mut.payload.total_amount,
-            created_at: mut.payload.created_at,
-            synchronized_at: new Date().toISOString()
+            cashier_id: mut.payload.cashier_id,
+            operator_name: mut.payload.operator_name || null,
+            starting_cash: mut.payload.starting_cash,
+            expected_cash: mut.payload.expected_cash,
+            status: mut.payload.status || 'Open',
+            start_time: mut.payload.start_time || new Date().toISOString()
           })
         });
+
+      } else if (mut.type === 'CLOSE_CASH_SHIFT') {
+        response = await fetch(`${supabaseUrl}/rest/v1/cash_shifts?id=eq.${mut.payload.id}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify({
+            actual_cash: mut.payload.actual_cash,
+            expected_cash: mut.payload.expected_cash,
+            status: 'Closed',
+            end_time: mut.payload.end_time || new Date().toISOString()
+          })
+        });
+
+      } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
+        const swTxBody = {
+          id: mut.payload.id,
+          session_id: mut.payload.session_id || crypto.randomUUID(),
+          customer_id: mut.payload.customer_id || '00000000-0000-0000-0000-000000000000',
+          customer_name: mut.payload.customer_name || null,
+          customer_phone: mut.payload.customer_phone || null,
+          processed_by: mut.payload.processed_by,
+          shift_id: mut.payload.shift_id || null,
+          appointment_id: mut.payload.appointment_id || null,
+          discount_id: mut.payload.discount_id || null,
+          discount_amount: mut.payload.discount_amount || 0,
+          payment_method: mut.payload.payment_method,
+          offline_sender: mut.payload.offline_sender || null,
+          offline_media: mut.payload.offline_media || null,
+          status: mut.payload.status || 'Done',
+          total_amount: mut.payload.total_amount,
+          created_at: mut.payload.created_at,
+          synchronized_at: new Date().toISOString()
+        };
+
+        response = await fetch(`${supabaseUrl}/rest/v1/transactions`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify(swTxBody)
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          if (response.status === 409 && errBody.includes('transactions_customer_id_fkey')) {
+            console.warn('Service Worker Sync: Stale customer_id (FK 23503). Retrying with Walk-in Guest.');
+            response = await fetch(`${supabaseUrl}/rest/v1/transactions`, {
+              method: 'POST',
+              headers: {
+                ...headers,
+                'Prefer': 'resolution=merge-duplicates,return=representation'
+              },
+              body: JSON.stringify({
+                ...swTxBody,
+                customer_id: '00000000-0000-0000-0000-000000000000'
+              })
+            });
+          } else {
+            throw new Error(`Transaction upsert failed [${response.status}]: ${errBody}`);
+          }
+        }
 
         if (!response.ok) {
           const errBody = await response.text().catch(() => response.statusText);
@@ -358,7 +414,8 @@ async function backgroundSyncFlush() {
           const itemsToInsert = mut.payload.cart.map(item => ({
             transaction_id: mut.payload.id,
             service_id: item.service_id,
-            price_at_sale: item.harga_jual
+            price_at_sale: item.harga_jual,
+            quantity: item.quantity || 1
           }));
 
           const itemResponse = await fetch(`${supabaseUrl}/rest/v1/transaction_items`, {

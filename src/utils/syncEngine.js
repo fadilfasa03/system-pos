@@ -624,30 +624,48 @@ async function doFlushMutationQueue() {
           text: async () => JSON.stringify(error || data)
         };
       } else if (mut.type === 'CREATE_TRANSACTION' || mut.type === 'UPDATE_TRANSACTION') {
+        const txPayload = {
+          id: mut.payload.id,
+          session_id: mut.payload.session_id || crypto.randomUUID(),
+          customer_id: mut.payload.customer_id || '00000000-0000-0000-0000-000000000000',
+          customer_name: mut.payload.customer_name || null,
+          customer_phone: mut.payload.customer_phone || null,
+          processed_by: mut.payload.processed_by,
+          appointment_id: mut.payload.appointment_id || null,
+          discount_id: mut.payload.discount_id || null,
+          discount_amount: mut.payload.discount_amount || 0,
+          payment_method: mut.payload.payment_method,
+          offline_sender: mut.payload.offline_sender || null,
+          offline_media: mut.payload.offline_media || null,
+          status: mut.payload.status || 'Done',
+          total_amount: mut.payload.total_amount,
+          shift_id: mut.payload.shift_id || null,
+          created_at: mut.payload.created_at,
+          synchronized_at: new Date().toISOString()
+        };
+
         const query = supabase
           .from('transactions')
-          .upsert({
-            id: mut.payload.id,
-            session_id: mut.payload.session_id || crypto.randomUUID(),
-            customer_id: mut.payload.customer_id || null,
-            customer_name: mut.payload.customer_name || null,
-            customer_phone: mut.payload.customer_phone || null,
-            processed_by: mut.payload.processed_by,
-            appointment_id: mut.payload.appointment_id || null,
-            discount_id: mut.payload.discount_id || null,
-            discount_amount: mut.payload.discount_amount || 0,
-            payment_method: mut.payload.payment_method,
-            offline_sender: mut.payload.offline_sender || null,
-            offline_media: mut.payload.offline_media || null,
-            status: mut.payload.status || 'Done',
-            total_amount: mut.payload.total_amount,
-            shift_id: mut.payload.shift_id || null,
-            created_at: mut.payload.created_at,
-            synchronized_at: new Date().toISOString()
-          })
+          .upsert(txPayload)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
-        const { data, error, status: txStatus } = await query;
+        let { data, error, status: txStatus } = await query;
+
+        // Auto-recover if queued transaction references a stale customer_id not present in cloud DB
+        if (error && error.code === '23503' && error.message?.includes('transactions_customer_id_fkey')) {
+          console.warn('[SYNC] Stale customer_id detected (FK 23503). Retrying with Walk-in Guest customer_id.');
+          const retryQuery = supabase
+            .from('transactions')
+            .upsert({
+              ...txPayload,
+              customer_id: '00000000-0000-0000-0000-000000000000'
+            })
+            .select();
+          const retryRes = await retryQuery;
+          data = retryRes.data;
+          error = retryRes.error;
+          txStatus = retryRes.status;
+        }
 
         if (error) {
           response = {
@@ -661,7 +679,8 @@ async function doFlushMutationQueue() {
             const itemsToInsert = mut.payload.cart.map((item) => ({
               transaction_id: mut.payload.id,
               service_id: item.service_id,
-              price_at_sale: item.harga_jual
+              price_at_sale: item.harga_jual,
+              quantity: item.quantity || 1
             }));
 
             const itemsQuery = supabase

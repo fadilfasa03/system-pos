@@ -113,11 +113,45 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
           const currentTimestamp = Math.floor(Date.now() / 1000);
           if (decrypted.expires_at > currentTimestamp) {
             let activeUser = decrypted.user;
+            let activeAccessToken: string = decrypted.access_token || '';
             const isOnline = await connectivityCheckRef.current();
             
             if (isOnline) {
               try {
                 const { supabase } = await import('../lib/supabaseClient');
+
+                // Ensure Supabase JS client has an active authenticated session (not anon)
+                const { data: existingSessionData } = await supabase.auth.getSession();
+                let liveSession = existingSessionData?.session || null;
+
+                if (!liveSession && decrypted.access_token && decrypted.refresh_token) {
+                  const { data: restoredData, error: restoreErr } = await supabase.auth.setSession({
+                    access_token: decrypted.access_token,
+                    refresh_token: decrypted.refresh_token,
+                  });
+                  if (!restoreErr && restoredData?.session) {
+                    liveSession = restoredData.session;
+                  } else if (restoreErr) {
+                    console.warn('[Auth] Failed to restore Supabase session:', restoreErr.message);
+                  }
+                }
+
+                if (!liveSession) {
+                  // Stale pre-fix session without valid Supabase Auth session — require fresh login
+                  console.warn('[Auth] No valid Supabase Auth session found while online. Requiring fresh login.');
+                  await clearSecureAuthSession();
+                  const { clearSessionCredentials } = await import('../utils/storageEngine');
+                  await clearSessionCredentials();
+                  setIsLoggedIn(false);
+                  setCurrentUser(null);
+                  return;
+                }
+
+                activeAccessToken = liveSession.access_token;
+                decrypted.access_token = liveSession.access_token;
+                decrypted.refresh_token = liveSession.refresh_token;
+                await saveSecureAuthSession(decrypted);
+
                 const { data: userProfile, error: profileError } = await supabase
                   .from('users')
                   .select('id, email, username, nama_lengkap, role, is_active, password_hash, password_salt, created_at')
@@ -130,6 +164,7 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
                     await clearSecureAuthSession();
                     const { clearSessionCredentials } = await import('../utils/storageEngine');
                     await clearSessionCredentials();
+                    await supabase.auth.signOut().catch(() => {});
                     setIsLoggedIn(false);
                     setCurrentUser(null);
                     return;
@@ -148,6 +183,11 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
                   decrypted.user = activeUser;
                   await saveSecureAuthSession(decrypted);
                 }
+
+                // Re-register operator identity for audit trail
+                try {
+                  await supabase.rpc('set_current_operator', { p_operator_id: activeUser.id });
+                } catch (_) {}
               } catch (err) {
                 console.error("Error checking active status on startup", err);
               }
@@ -157,7 +197,7 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
             const { saveSessionCredentials } = await import('../utils/storageEngine');
             const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
             const supabaseAnon = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-            await saveSessionCredentials(decrypted.access_token || supabaseAnon, supabaseUrl, supabaseAnon);
+            await saveSessionCredentials(activeAccessToken || supabaseAnon, supabaseUrl, supabaseAnon);
 
             setIsLoggedIn(true);
             setCurrentUser(activeUser);
@@ -231,7 +271,8 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
         // The 'authenticate' Edge Function performs the Supabase Auth terminal login server-side
         // using TERMINAL_PASSWORD stored as a Supabase secret (not accessible from client).
         let sessionToken = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-        let expiresAt = Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 30); // 30 days default
+        let refreshToken = '';
+        const offlineExpiresAt = Math.floor(Date.now() / 1000) + (60 * 60 * 24 * 30); // 30 days offline cache
 
         try {
           const edgeFnUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/authenticate`;
@@ -248,13 +289,27 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
             const edgeData = await edgeResponse.json();
             if (edgeData.access_token) {
               sessionToken = edgeData.access_token;
-              expiresAt = edgeData.expires_at;
+              refreshToken = edgeData.refresh_token || '';
+
+              // CRITICAL: Inject JWT into Supabase JS client so all queries run as 'authenticated'
+              if (edgeData.refresh_token) {
+                const { data: sessionRes, error: setSessionErr } = await supabase.auth.setSession({
+                  access_token: edgeData.access_token,
+                  refresh_token: edgeData.refresh_token,
+                });
+                if (setSessionErr) {
+                  console.error('[Auth] supabase.auth.setSession failed:', setSessionErr.message);
+                } else if (sessionRes?.session) {
+                  sessionToken = sessionRes.session.access_token;
+                  refreshToken = sessionRes.session.refresh_token;
+                }
+              }
             }
           } else {
-            console.warn('[Auth] Edge Function terminal login returned non-OK. Falling back to anon key. Status:', edgeResponse.status);
+            console.warn('[Auth] Edge Function terminal login returned non-OK. Status:', edgeResponse.status);
           }
         } catch (e) {
-          console.warn('[Auth] Edge Function terminal login error. Falling back to anon key:', e);
+          console.warn('[Auth] Edge Function terminal login error:', e);
         }
 
         // 5. Structure user object with user_metadata compatibility
@@ -270,7 +325,8 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
 
         const sessionData = {
           access_token: sessionToken,
-          expires_at: expiresAt,
+          refresh_token: refreshToken,
+          expires_at: offlineExpiresAt,
           user: mappedUser
         };
 
@@ -290,7 +346,7 @@ export function useAuth(checkActualConnectivity: () => boolean | Promise<boolean
           emailOrUsername,
           password,
           { ...userProfile, password_hash: computedHash, password_salt: userSaltData.salt },
-          expiresAt
+          offlineExpiresAt
         );
 
         setIsLoggedIn(true);

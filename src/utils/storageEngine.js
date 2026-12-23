@@ -1156,13 +1156,20 @@ export async function detectClientCorruption() {
 export async function detectClockDrift() {
   const credentials = await getSessionCredentials();
   if (!credentials) return { drift: null, status: 'UNKNOWN' };
-  const { supabaseUrl, supabaseAnonKey } = credentials;
-  if (!supabaseUrl) return { drift: null, status: 'UNKNOWN' };
+  const { token, supabaseUrl, supabaseAnonKey } = credentials;
+  if (!supabaseUrl || !supabaseAnonKey || !token || token === supabaseAnonKey) {
+    return { drift: null, status: 'UNKNOWN' };
+  }
   const clientTime = Date.now();
   try {
-    const response = await fetch(`${supabaseUrl}/rest/v1/`, {
-      headers: { 'apikey': supabaseAnonKey }
+    const response = await fetch(`${supabaseUrl}/rest/v1/services?select=id&limit=1`, {
+      method: 'HEAD',
+      headers: {
+        'apikey': supabaseAnonKey,
+        'Authorization': `Bearer ${token}`
+      }
     });
+    if (!response.ok) return { drift: null, status: 'UNKNOWN' };
     const serverTimeStr = response.headers.get('date');
     if (!serverTimeStr) return { drift: null, status: 'UNKNOWN' };
 

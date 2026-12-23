@@ -49,10 +49,10 @@ export default function ReceiptModal({
   handleVoidTransaction,
   isVoiding,
 }: ReceiptModalProps) {
-  if (!isOpen) return null;
-
-  // State to capture actual cash received from customer
+  // State to capture actual cash received from customer (must stay above early return — Rules of Hooks)
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
+
+  if (!isOpen) return null;
 
   const currentCustomerName = CHECKOUT_V2_ENABLED ? capturedCustomerName : activeCustomer.name;
   const kasirName = (activeShift?.operator_name || 'Front Desk').toUpperCase();

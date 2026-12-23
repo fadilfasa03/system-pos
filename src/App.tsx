@@ -321,16 +321,22 @@ export default function App() {
             notes: c.catatan_khusus || undefined
           }));
 
-          // FIX: Merge strategy — read existing local cache first, keep local-only customers
-          // (those pending sync and not yet in Supabase), then overwrite with fresh Supabase data.
-          const localTx = db.transaction('LOCAL_CUSTOMER_CACHE', 'readonly');
-          const existingLocal: Customer[] = await localTx.objectStore('LOCAL_CUSTOMER_CACHE').getAll();
-          
-          const supabaseIds = new Set(mappedFromSupabase.map(c => c.id));
-          const pendingLocalOnly = existingLocal.filter(c => !supabaseIds.has(c.id));
-          const merged = [...mappedFromSupabase, ...pendingLocalOnly];
+          // Only keep local-only customers if there are actually pending CREATE_CUSTOMER mutations.
+          // Otherwise clear stale ghost customers from other/previous databases so they never cause FK 409 errors.
+          const queueTx = db.transaction('OFFLINE_MUTATION_QUEUE', 'readonly');
+          const pendingQueueItems: any[] = await queueTx.objectStore('OFFLINE_MUTATION_QUEUE').getAll().catch(() => []);
+          const hasPendingCreateCustomer = pendingQueueItems.some((item: any) => item.type === 'CREATE_CUSTOMER');
 
-          // Write merged result back to cache
+          let merged = mappedFromSupabase;
+          if (hasPendingCreateCustomer) {
+            const localTx = db.transaction('LOCAL_CUSTOMER_CACHE', 'readonly');
+            const existingLocal: Customer[] = await localTx.objectStore('LOCAL_CUSTOMER_CACHE').getAll();
+            const supabaseIds = new Set(mappedFromSupabase.map(c => c.id));
+            const pendingLocalOnly = existingLocal.filter(c => !supabaseIds.has(c.id));
+            merged = [...mappedFromSupabase, ...pendingLocalOnly];
+          }
+
+          // Write clean result back to cache
           const writeTx = db.transaction('LOCAL_CUSTOMER_CACHE', 'readwrite');
           const store = writeTx.objectStore('LOCAL_CUSTOMER_CACHE');
           await store.clear();
@@ -590,8 +596,10 @@ export default function App() {
 
   useEffect(() => {
     loadQueueCounts();
-    runIntegrityAndAnomalyChecks();
-  }, [isOnline]);
+    if (isLoggedIn) {
+      runIntegrityAndAnomalyChecks();
+    }
+  }, [isOnline, isLoggedIn]);
 
   useEffect(() => {
     const activeMigrationAndDestruction = async () => {
@@ -748,6 +756,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!isLoggedIn) return;
     let isMounted = true;
     if (isOnline) {
       Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices()])
@@ -759,14 +768,14 @@ export default function App() {
         .catch((err) => console.error("Batch offline load failed", err));
     }
     return () => { isMounted = false; };
-  }, [isOnline]);
+  }, [isOnline, isLoggedIn]);
 
   // Sync Engine Trigger
   useEffect(() => {
-    if (isOnline) {
+    if (isOnline && isLoggedIn) {
       triggerManualSync();
     }
-  }, [isOnline]);
+  }, [isOnline, isLoggedIn]);
 
   // Intelligent Idle-Time Prefetching of secondary views
   useEffect(() => {
