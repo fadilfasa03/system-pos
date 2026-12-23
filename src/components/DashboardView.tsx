@@ -420,8 +420,28 @@ export default function DashboardView({
     };
 
     try {
-      // 1. Queue CLOSE_CASH_SHIFT mutation offline-safe
-      await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
+      // 1. Update directly in Supabase when online; fallback to offline queue if offline/failed
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          const { error } = await supabase
+            .from('cash_shifts')
+            .update({
+              end_time: payload.end_time,
+              actual_cash: payload.actual_cash,
+              expected_cash: payload.expected_cash,
+              status: 'Closed'
+            })
+            .eq('id', payload.id);
+
+          if (error) throw error;
+        } catch (onlineErr) {
+          console.warn('Online shift close failed from dashboard, queuing offline:', onlineErr);
+          await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
+        }
+      } else {
+        await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
+      }
       
       // 2. Clear local active shift cache
       await clearActiveShift();
@@ -435,6 +455,9 @@ export default function DashboardView({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('shift-updated'));
         window.dispatchEvent(new CustomEvent('pos-queue-updated'));
+        if (isOnline) {
+          window.dispatchEvent(new CustomEvent('global-sync-complete'));
+        }
       }
     } catch (err) {
       console.error('Failed to close shift from dashboard:', err);

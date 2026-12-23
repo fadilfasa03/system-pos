@@ -62,6 +62,11 @@ export default function ReceiptModal({
     return '58mm';
   });
 
+  // Reset cash received input whenever receipt modal opens/closes so previous customer's amount never carries over
+  React.useEffect(() => {
+    setCustomCashPaid('');
+  }, [isOpen]);
+
   const handlePaperSizeChange = (size: ReceiptPaperSize) => {
     setPaperSize(size);
     try {

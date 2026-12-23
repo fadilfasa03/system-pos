@@ -15,7 +15,7 @@ import { Appointment, Customer, Treatment, Therapist } from '../types';
 
 interface AppointmentsViewProps {
   appointments: Appointment[];
-  onAddAppointment?: (app: Appointment) => void;
+  onAddAppointment?: (app: Appointment) => Promise<void> | void;
   onSettleAppointment?: (app: Appointment) => void;
   onCancelAppointment?: (appId: string) => void;
   customers?: Customer[];
@@ -81,6 +81,8 @@ export default function AppointmentsView({
   const [activeTooltip, setActiveTooltip] = useState<string | null>('siti-conflict'); 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
+  const [isSavingBooking, setIsSavingBooking] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   const [selectedTherapistId, setSelectedTherapistId] = useState<string>('ALL');
@@ -107,6 +109,17 @@ export default function AppointmentsView({
     treatmentId: '',
     notes: ''
   });
+
+  // Auto-select first active kapster when drawer opens if none selected yet
+  React.useEffect(() => {
+    if (isDrawerOpen && !formData.therapistId && activeTherapists.length > 0) {
+      setFormData(prev => ({
+        ...prev,
+        therapistId: activeTherapists[0].id,
+        therapistName: activeTherapists[0].nama
+      }));
+    }
+  }, [isDrawerOpen, formData.therapistId, activeTherapists]);
 
   const activeTreatments = useMemo(() => {
     return treatments || [];
@@ -144,6 +157,7 @@ export default function AppointmentsView({
         duration: durationInMins,
         top: calculatedTop,
         height: 64,
+        status: app.status || 'Scheduled',
         isConflict: app.isConflict || false,
         isDashed: app.dashed || false,
         category: category
@@ -172,6 +186,7 @@ export default function AppointmentsView({
     const targetEnd = targetStart + duration;
 
     for (const app of dynamicAppointments) {
+      if (app.status === 'Cancelled' || app.status === 'Done') continue;
       if (app.therapistId === selectedTherapist) {
         const appStart = timeToMins(app.timeSlot);
         const appEnd = appStart + app.duration;
@@ -189,17 +204,32 @@ export default function AppointmentsView({
     return { isConflict: false, reason: '' };
   }, [formData, dynamicAppointments, activeTherapists]);
 
-  const handleBookingSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.customerName && !formData.customerId) return;
+  const missingBookingFields = useMemo(() => {
+    const missing: string[] = [];
+    if (!formData.customerId && !formData.customerName.trim()) missing.push('Pelanggan / Walk-In Guest');
+    if (!formData.therapistId) missing.push('Kapster');
+    if (!formData.treatmentId) missing.push('Jenis Layanan');
+    return missing;
+  }, [formData.customerId, formData.customerName, formData.therapistId, formData.treatmentId]);
 
-    let clientName = formData.customerName;
+  const isSubmitDisabled =
+    isSavingBooking ||
+    userRole === 'Terapis' ||
+    conflictDetection.isConflict ||
+    missingBookingFields.length > 0;
+
+  const handleBookingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitDisabled) return;
+
+    let clientName = formData.customerName.trim();
     if (formData.customerId) {
       const found = customers.find(c => c.id === formData.customerId);
       if (found) clientName = found.name;
     }
 
     const selectedTreatment = activeTreatments.find(t => t.id === formData.treatmentId) as (Treatment & { duration?: number }) | undefined;
+    const selectedTherapist = activeTherapists.find(t => t.id === formData.therapistId);
     const treatmentName = selectedTreatment ? selectedTreatment.nama_layanan : 'Potong Rambut Klasik';
     const duration = selectedTreatment?.duration || 30;
     const serviceId = selectedTreatment?.id || '00000000-0000-0000-0000-000000000000';
@@ -215,7 +245,7 @@ export default function AppointmentsView({
       id: crypto.randomUUID(),
       customer_id: customerId,
       therapist_id: formData.therapistId,
-      therapistName: formData.therapistName,
+      therapistName: formData.therapistName || selectedTherapist?.nama || 'Kapster',
       service_id: serviceId,
       patientName: clientName || 'Walk-In Guest',
       startTime: formData.timeSlot,
@@ -225,21 +255,30 @@ export default function AppointmentsView({
       notes: formData.notes
     };
 
-    if (onAddAppointment) {
-      onAddAppointment(newApp);
-    }
+    try {
+      setIsSavingBooking(true);
+      setBookingError(null);
+      if (onAddAppointment) {
+        await onAddAppointment(newApp);
+      }
 
-    setIsDrawerOpen(false);
-    const defaultTherapist = activeTherapists[1] ?? activeTherapists[0];
-    setFormData({
-      customerId: '',
-      customerName: '',
-      therapistId: defaultTherapist?.id ?? '',
-      therapistName: defaultTherapist?.nama ?? '',
-      timeSlot: '13:00',
-      treatmentId: '',
-      notes: ''
-    });
+      setIsDrawerOpen(false);
+      const defaultTherapist = activeTherapists[0];
+      setFormData({
+        customerId: '',
+        customerName: '',
+        therapistId: defaultTherapist?.id ?? '',
+        therapistName: defaultTherapist?.nama ?? '',
+        timeSlot: '13:00',
+        treatmentId: '',
+        notes: ''
+      });
+    } catch (err: any) {
+      console.error('Failed to save booking:', err);
+      setBookingError(err?.message || 'Gagal menyimpan reservasi booking.');
+    } finally {
+      setIsSavingBooking(false);
+    }
   };
 
   return (
@@ -286,7 +325,10 @@ export default function AppointmentsView({
           </div>
 
           <button 
-            onClick={() => setIsDrawerOpen(true)}
+            onClick={() => {
+              setBookingError(null);
+              setIsDrawerOpen(true);
+            }}
             className="bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
           >
             <Plus className="w-4 h-4" />
@@ -376,10 +418,15 @@ export default function AppointmentsView({
                       <button 
                         type="button"
                         onClick={() => {
+                          const targetTherapist = selectedTherapistId !== 'ALL'
+                            ? activeTherapists.find(t => t.id === selectedTherapistId)
+                            : activeTherapists[0];
+                          setBookingError(null);
                           setFormData(prev => ({
                             ...prev,
                             timeSlot: hour,
-                            therapistId: selectedTherapistId !== 'ALL' ? selectedTherapistId : (activeTherapists[0]?.id || '')
+                            therapistId: targetTherapist?.id || '',
+                            therapistName: targetTherapist?.nama || ''
                           }));
                           setIsDrawerOpen(true);
                         }}
@@ -529,6 +576,16 @@ export default function AppointmentsView({
                   </div>
                 )}
 
+                {bookingError && (
+                  <div className="bg-red-50 border border-red-200 p-4 rounded-xl text-red-700 font-bold flex flex-col gap-1">
+                    <span className="flex items-center gap-1.5 text-red-600 text-[10px] uppercase tracking-widest font-bold">
+                      <AlertTriangle className="w-4 h-4 text-red-600" />
+                      Gagal Menyimpan Booking
+                    </span>
+                    <p className="text-xs font-semibold leading-relaxed">{bookingError}</p>
+                  </div>
+                )}
+
                 {conflictDetection.isConflict && (
                   <div className="bg-red-50 border border-red-200 p-4 rounded-xl text-red-700 font-bold flex flex-col gap-1.5">
                     <span className="flex items-center gap-1.5 text-red-600 text-[10px] uppercase tracking-widest font-bold">
@@ -639,13 +696,19 @@ export default function AppointmentsView({
                   <label className="block text-[10px] font-bold uppercase text-[#4A3323] tracking-wider">Catatan Model Rambut / Preferensi</label>
                   <textarea 
                     name="notes"
-                    rows={2.5}
+                    rows={3}
                     value={formData.notes}
                     onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
                     className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] resize-none transition-all shadow-premium-sm"
                     placeholder="Contoh: Low fade, rapikan jenggot tipis, tanpa pomade wangi kuat..."
                   />
                 </div>
+
+                {missingBookingFields.length > 0 && (
+                  <p className="text-[11px] text-[#6E5A4B] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2.5 font-semibold">
+                    Lengkapi terlebih dahulu: <strong className="text-[#4A3323]">{missingBookingFields.join(', ')}</strong>.
+                  </p>
+                )}
               </div>
 
               {/* Drawer Footer */}
@@ -659,14 +722,14 @@ export default function AppointmentsView({
                 </button>
                 <button 
                   type="submit"
-                  disabled={conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId}
+                  disabled={isSubmitDisabled}
                   className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] transition-all cursor-pointer ${
-                    conflictDetection.isConflict || (!formData.customerName && !formData.customerId) || !formData.treatmentId || !formData.therapistId
+                    isSubmitDisabled
                       ? 'bg-[#E5D7C6] text-[#9C8B7A] border border-[#DFCEB8] cursor-not-allowed opacity-70 shadow-none' 
                       : 'bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] shadow-premium-sm hover:shadow-premium-md'
                   }`}
                 >
-                  Simpan Booking
+                  {isSavingBooking ? 'Menyimpan...' : 'Simpan Booking'}
                 </button>
               </div>
             </form>

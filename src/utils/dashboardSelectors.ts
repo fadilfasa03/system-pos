@@ -10,6 +10,8 @@ export interface SelectorOfflineQueueItem {
     total_amount?: number;
     customer_id?: string | null;
     service_ids?: string[];
+    payment_method?: string | null;
+    shift_id?: string | null;
     operator_name?: string;
     starting_cash?: number;
     actual_cash?: number;
@@ -23,6 +25,7 @@ export interface SelectorOnlineTransaction {
   total_amount: number;
   customer_id?: string | null;
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
+  shift_id?: string | null;
   created_at?: string;
   transaction_items?: Array<{ service_id: string }>;
 }
@@ -269,11 +272,12 @@ export function selectMembershipTierCounts(customers: any[]): { Platinum: number
 
 /**
  * Formulates the active cashier shift summary.
- * expected_cash = starting_cash + online Cash sales.
+ * expected_cash = starting_cash + online & offline Cash sales belonging strictly to this shift.
  */
 export function selectShiftSummary(
   activeShift: any,
-  onlineTxs: SelectorOnlineTransaction[]
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[] = []
 ): {
   id?: string;
   operatorName: string;
@@ -294,16 +298,45 @@ export function selectShiftSummary(
   }
 
   const startingCash = Number(activeShift.starting_cash) || 0;
-  
-  // Calculate online cash transactions sum
+  const shiftStartMs = activeShift.start_time ? new Date(activeShift.start_time).getTime() : 0;
+  const seenTxIds = new Set<string>();
+
+  // Calculate online cash transactions belonging to THIS active shift only
   let onlineCashSum = 0;
   if (Array.isArray(onlineTxs)) {
-    onlineCashSum = onlineTxs
-      .filter(tx => tx.payment_method === 'Cash')
-      .reduce((sum, tx) => sum + Number(tx.total_amount), 0);
+    onlineTxs.forEach(tx => {
+      if (tx.payment_method !== 'Cash') return;
+      const belongsToShift = tx.shift_id
+        ? tx.shift_id === activeShift.id
+        : (shiftStartMs > 0 && tx.created_at ? new Date(tx.created_at).getTime() >= shiftStartMs : false);
+
+      if (belongsToShift) {
+        if (tx.id) seenTxIds.add(tx.id);
+        onlineCashSum += Number(tx.total_amount) || 0;
+      }
+    });
   }
 
-  const expectedCash = startingCash + onlineCashSum;
+  // Include un-synced offline Cash transactions belonging to THIS active shift (deduplicated by tx ID)
+  let offlineCashSum = 0;
+  if (Array.isArray(offlineQueue)) {
+    offlineQueue.forEach(item => {
+      if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return;
+      if (item.id && seenTxIds.has(item.id)) return;
+      if (item.metadata.payment_method !== 'Cash') return;
+
+      const belongsToShift = item.metadata.shift_id
+        ? item.metadata.shift_id === activeShift.id
+        : (shiftStartMs > 0 && item.created_at ? new Date(item.created_at).getTime() >= shiftStartMs : true);
+
+      if (belongsToShift) {
+        if (item.id) seenTxIds.add(item.id);
+        offlineCashSum += Number(item.metadata.total_amount) || 0;
+      }
+    });
+  }
+
+  const expectedCash = startingCash + onlineCashSum + offlineCashSum;
 
   // Calculate shift duration
   let shiftDuration = '00:00';

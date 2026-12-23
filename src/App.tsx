@@ -384,13 +384,13 @@ export default function App() {
           const mappedApps: Appointment[] = data.map((a: any) => {
             const startTs = new Date(a.appointment_ts);
             // Format start and end times in WIB (HH:MM)
-            const startTime = startTs.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const startTime = startTs.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
             
             // Safely retrieve the service object (could be an array or object, or undefined)
             const serviceData = Array.isArray(a.services) ? a.services[0] : a.services;
             const duration = serviceData?.duration_minutes || 60;
             const endTs = new Date(startTs.getTime() + duration * 60 * 1000);
-            const endTime = endTs.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
+            const endTime = endTs.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\./g, ':');
 
             // Safely retrieve therapist and customer objects
             const therapistData = Array.isArray(a.therapists) ? a.therapists[0] : a.therapists;
@@ -493,7 +493,10 @@ export default function App() {
   const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
   const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
-  const shiftSummary = useMemo(() => selectShiftSummary(activeShift, onlineSalesData.rawTxs), [activeShift, onlineSalesData.rawTxs]);
+  const shiftSummary = useMemo(
+    () => selectShiftSummary(activeShift, onlineSalesData.recentTxs || onlineSalesData.rawTxs, offlineQueue),
+    [activeShift, onlineSalesData.recentTxs, onlineSalesData.rawTxs, offlineQueue]
+  );
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
   const safeModeViewModel = useMemo(() => ({
@@ -1094,9 +1097,14 @@ export default function App() {
   };
 
   const handleAddAppointment = async (app: Appointment) => {
-    // Determine target ISO timestamp
-    const todayStr = new Date().toISOString().split('T')[0];
-    const appointmentTs = `${todayStr}T${app.startTime}:00.000Z`;
+    // Build target ISO timestamp in Asia/Jakarta (+07:00) so 11:00 WIB stays 11:00 WIB after reload
+    const todayStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+    const appointmentTs = `${todayStr}T${app.startTime}:00+07:00`;
 
     const dbPayload = {
       id: app.id,
@@ -1107,30 +1115,60 @@ export default function App() {
       status: app.status || 'Scheduled'
     };
 
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        let { error } = await supabase.from('appointments').insert(dbPayload);
+
+        // Auto-recover if customer_id is stale in local cache (FK 23503)
+        if (error && error.code === '23503' && error.message?.includes('appointments_customer_id_fkey')) {
+          dbPayload.customer_id = '00000000-0000-0000-0000-000000000000';
+          const retry = await supabase.from('appointments').insert(dbPayload);
+          error = retry.error;
+        }
+
+        if (error) {
+          throw new Error(error.message);
+        }
+
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
+        await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put({ ...app, customer_id: dbPayload.customer_id });
+        await tx.done;
+
+        setAppointments(prev => [...prev, { ...app, customer_id: dbPayload.customer_id }]);
+        setNotifications(prev => [`Jadwal booking baru untuk "${app.patientName}" berhasil disimpan ke Supabase.`, ...prev]);
+        setNotificationsCount(n => n + 1);
+        return;
+      } catch (err: any) {
+        // Surface DB business errors (overlap, RLS, constraint) directly to the booking form
+        const msg = err?.message || '';
+        const isNetworkError = msg.includes('Failed to fetch') || msg.includes('NetworkError');
+        if (!isNetworkError) {
+          console.error('Failed to insert appointment on Supabase:', err);
+          throw err;
+        }
+        console.warn('Network error saving appointment online, falling back to offline queue:', err);
+      }
+    }
+
     try {
-      // 1. Save to local IndexedDB cache LOCAL_APPOINTMENT_CACHE
+      // Offline fallback: save to local cache & encrypted queue
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
       await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put(app);
       await tx.done;
 
-      // 2. Add to React memory state
       setAppointments(prev => [...prev, app]);
 
-      // 3. Queue the CREATE_APPOINTMENT mutation
       await safeAddToQueue({ type: 'CREATE_APPOINTMENT', payload: dbPayload });
       await loadQueueCounts();
 
-      // 4. Notify system
-      setNotifications(prev => [`Jadwal booking baru untuk "${app.patientName}" berhasil disimpan secara lokal (offline queue).`, ...prev]);
+      setNotifications(prev => [`Jadwal booking baru untuk "${app.patientName}" disimpan secara lokal (antrean offline).`, ...prev]);
       setNotificationsCount(n => n + 1);
-
-      // 5. If online, trigger sync
-      if (isOnline) {
-        triggerManualSync();
-      }
     } catch (err: any) {
-      console.error("Failed to process appointment creation:", err);
+      console.error("Failed to process offline appointment creation:", err);
+      throw err;
     }
   };
 

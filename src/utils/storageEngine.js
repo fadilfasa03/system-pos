@@ -731,7 +731,8 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
       total_amount: Number(mutationData.payload?.total_amount) || 0,
       customer_id: mutationData.payload?.customer_id || null,
       service_ids: mutationData.payload?.cart?.map(item => item.service_id) || [],
-      payment_method: mutationData.payload?.payment_method || null
+      payment_method: mutationData.payload?.payment_method || null,
+      shift_id: mutationData.payload?.shift_id || null
     } : mutationData.type === 'CREATE_CASH_SHIFT' ? {
       operator_name: mutationData.payload?.operator_name || '',
       starting_cash: Number(mutationData.payload?.starting_cash) || 0

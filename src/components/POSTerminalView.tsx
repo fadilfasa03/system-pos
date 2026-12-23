@@ -163,21 +163,47 @@ export default function POSTerminalView({
     }
   }, [currentUser]);
 
-  // Sync Shift state
+  // Sync Shift state and recalculate expected_cash strictly from this shift's Cash transactions
   const fetchCashShifts = async () => {
     if (!isOnline || !activeShift?.id) return;
     try {
       const { supabase } = await import('../lib/supabaseClient');
-      const { data, error } = await supabase
-        .from('cash_shifts')
-        .select('*')
-        .eq('id', activeShift.id)
-        .maybeSingle();
+      const [{ data, error }, { data: shiftCashTxs }] = await Promise.all([
+        supabase
+          .from('cash_shifts')
+          .select('*')
+          .eq('id', activeShift.id)
+          .maybeSingle(),
+        supabase
+          .from('transactions')
+          .select('id, total_amount')
+          .eq('shift_id', activeShift.id)
+          .eq('status', 'Done')
+          .eq('payment_method', 'Cash')
+      ]);
 
       if (error) throw error;
       if (data) {
-        setActiveShift(data as CashShift);
-        await saveActiveShift(data);
+        const seenIds = new Set<string>();
+        const onlineShiftCash = (shiftCashTxs || []).reduce((sum, tx: any) => {
+          if (tx.id) seenIds.add(tx.id);
+          return sum + (Number(tx.total_amount) || 0);
+        }, 0);
+        const offlineShiftCash = (Array.isArray(offlineQueue) ? offlineQueue : []).reduce((sum, item: any) => {
+          if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return sum;
+          if (item.id && seenIds.has(item.id)) return sum;
+          if (item.metadata.payment_method !== 'Cash') return sum;
+          if (item.metadata.shift_id && item.metadata.shift_id !== data.id) return sum;
+          return sum + (Number(item.metadata.total_amount) || 0);
+        }, 0);
+
+        const computedExpected = (Number(data.starting_cash) || 0) + onlineShiftCash + offlineShiftCash;
+        const syncedShift: CashShift = {
+          ...(data as CashShift),
+          expected_cash: computedExpected
+        };
+        setActiveShift(syncedShift);
+        await saveActiveShift(syncedShift);
       }
     } catch (err) {
       console.error('Failed to verify shift on server:', err);
@@ -245,7 +271,41 @@ export default function POSTerminalView({
     if (!activeShift?.id || !actualCashInput || !isAuthReady) return;
 
     const actualCash = parseFloat(actualCashInput);
-    const expectedCash = activeShift.expected_cash;
+    const startingCash = Number(activeShift.starting_cash) || 0;
+    let expectedCash = Number(activeShift.expected_cash);
+    if (isNaN(expectedCash)) expectedCash = startingCash;
+
+    // Recalculate authoritative expected_cash strictly for this shift_id before closing
+    const seenIds = new Set<string>();
+    let onlineShiftCash = 0;
+    if (isOnline) {
+      try {
+        const { supabase } = await import('../lib/supabaseClient');
+        const { data: shiftCashTxs, error: cashErr } = await supabase
+          .from('transactions')
+          .select('id, total_amount')
+          .eq('shift_id', activeShift.id)
+          .eq('status', 'Done')
+          .eq('payment_method', 'Cash');
+
+        if (!cashErr && Array.isArray(shiftCashTxs)) {
+          onlineShiftCash = shiftCashTxs.reduce((sum, tx: any) => {
+            if (tx.id) seenIds.add(tx.id);
+            return sum + (Number(tx.total_amount) || 0);
+          }, 0);
+          const offlineShiftCash = (Array.isArray(offlineQueue) ? offlineQueue : []).reduce((sum, item: any) => {
+            if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return sum;
+            if (item.id && seenIds.has(item.id)) return sum;
+            if (item.metadata.payment_method !== 'Cash') return sum;
+            if (item.metadata.shift_id && item.metadata.shift_id !== activeShift.id) return sum;
+            return sum + (Number(item.metadata.total_amount) || 0);
+          }, 0);
+          expectedCash = startingCash + onlineShiftCash + offlineShiftCash;
+        }
+      } catch (err) {
+        console.warn('[CloseShift] Could not fetch online shift cash transactions, using local expected_cash:', err);
+      }
+    }
 
     const payload = {
       id: activeShift.id,
@@ -623,6 +683,34 @@ export default function POSTerminalView({
     }
 
     onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
+
+    // Keep active shift's expected_cash in sync for Cash payments (both online and offline)
+    if (paymentMethod === 'Cash' && activeShift?.id) {
+      const nextExpectedCash = (Number(activeShift.expected_cash) || Number(activeShift.starting_cash) || 0) + grandTotal;
+      const updatedShift: CashShift = {
+        ...activeShift,
+        expected_cash: nextExpectedCash
+      };
+      setActiveShift(updatedShift);
+      await saveActiveShift(updatedShift);
+
+      if (isOnline) {
+        try {
+          const { supabase } = await import('../lib/supabaseClient');
+          await supabase
+            .from('cash_shifts')
+            .update({ expected_cash: nextExpectedCash })
+            .eq('id', activeShift.id);
+        } catch (shiftErr) {
+          console.warn('[Checkout] Failed to sync cash_shifts.expected_cash:', shiftErr);
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shift-updated'));
+      }
+    }
+
     setLastTransactionId(tx.id);
     if (CHECKOUT_V2_ENABLED) {
       setCapturedCustomerName('Walk-in Guest');
@@ -766,6 +854,30 @@ export default function POSTerminalView({
         }).eq('id', lastTransactionId);
 
         if (error) throw error;
+
+        // Roll back active shift expected_cash when a Cash transaction is voided
+        if (paymentMethod === 'Cash' && activeShift?.id) {
+          const startingCash = Number(activeShift.starting_cash) || 0;
+          const nextExpectedCash = Math.max(
+            startingCash,
+            (Number(activeShift.expected_cash) || startingCash) - grandTotal
+          );
+          const updatedShift: CashShift = {
+            ...activeShift,
+            expected_cash: nextExpectedCash
+          };
+          setActiveShift(updatedShift);
+          await saveActiveShift(updatedShift);
+          await supabase
+            .from('cash_shifts')
+            .update({ expected_cash: nextExpectedCash })
+            .eq('id', activeShift.id);
+        }
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('shift-updated'));
+          window.dispatchEvent(new CustomEvent('global-sync-complete'));
+        }
         alert('Transaksi berhasil di-void.');
       } else {
         alert('Anda sedang offline. Void hanya dapat dilakukan secara online.');

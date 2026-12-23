@@ -126,6 +126,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
           created_at,
           customer_id,
           payment_method,
+          shift_id,
           transaction_items (
             service_id
           )
@@ -203,6 +204,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
 
       return {
         rawTxs: todayTxs,
+        recentTxs: allTxs || [],
         serverRevenue,
         count,
         sum,
@@ -224,6 +226,7 @@ export function useDashboardData(isOnline: boolean, userRole: string) {
     integrityReport,
     onlineSalesData: onlineSalesData || {
       rawTxs: [],
+      recentTxs: [],
       serverRevenue: [],
       count: 0,
       sum: 0,
