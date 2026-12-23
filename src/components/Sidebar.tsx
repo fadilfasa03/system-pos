@@ -9,7 +9,8 @@ import {
   LogOut,
   Scissors,
   LayoutDashboard,
-  ChevronRight
+  ChevronRight,
+  Coins
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -37,6 +38,7 @@ export default function Sidebar({
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Jadwal Kapster', icon: Calendar },
+    ...(userRole === 'Owner/Manager' ? [{ id: 'commissions', label: 'Komisi Kapster', icon: Coins }] : []),
     ...(userRole === 'Owner/Manager' ? [{ id: 'users', label: 'Manajemen Staf & Kapster', icon: Users }] : []),
     { id: 'settings', label: 'Pengaturan & Sinkronisasi', icon: Settings },
   ];

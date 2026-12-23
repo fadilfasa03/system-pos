@@ -433,6 +433,37 @@ async function backgroundSyncFlush() {
             throw new Error(`Cart items push failed [${itemResponse.status}]: ${errBody}`);
           }
         }
+      } else if (mut.type === 'CREATE_THERAPIST') {
+        response = await fetch(`${supabaseUrl}/rest/v1/therapists`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Prefer': 'resolution=merge-duplicates,return=representation'
+          },
+          body: JSON.stringify({
+            id: mut.payload.id,
+            nama: mut.payload.nama,
+            is_active: Boolean(mut.payload.is_active ?? true),
+            commission_rate: Math.min(100, Math.max(0, Number(mut.payload.commission_rate) || 0)),
+            created_at: mut.payload.created_at || new Date().toISOString()
+          })
+        });
+      } else if (mut.type === 'UPDATE_THERAPIST') {
+        const updateBody = {};
+        if (mut.payload.nama !== undefined) updateBody.nama = mut.payload.nama;
+        if (mut.payload.is_active !== undefined) updateBody.is_active = mut.payload.is_active;
+        if (mut.payload.commission_rate !== undefined) {
+          updateBody.commission_rate = Math.min(100, Math.max(0, Number(mut.payload.commission_rate) || 0));
+        }
+
+        response = await fetch(`${supabaseUrl}/rest/v1/therapists?id=eq.${mut.payload.id}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify(updateBody)
+        });
       }
 
       // Step 4: Tandai sukses — hapus dari queue, update cache status

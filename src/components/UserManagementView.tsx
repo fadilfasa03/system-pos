@@ -60,6 +60,7 @@ export default function UserManagementView({
   const [isTherapistDrawerOpen, setIsTherapistDrawerOpen] = useState(false);
   const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
   const [therapistNameInput, setTherapistNameInput] = useState('');
+  const [therapistRateInput, setTherapistRateInput] = useState('');
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -193,22 +194,33 @@ export default function UserManagementView({
       return;
     }
 
+    const parsedRate = therapistRateInput.trim() === '' ? 0 : Number(therapistRateInput);
+    if (isNaN(parsedRate) || parsedRate < 0 || parsedRate > 100) {
+      setErrorMsg('Persentase komisi harus di antara 0% sampai 100%.');
+      return;
+    }
+
     setActionLoading('therapist-submit');
     try {
       if (editingTherapist) {
-        await onUpdateTherapist(editingTherapist.id, { nama: name });
-        setSuccessMsg(`Nama kapster berhasil diperbarui menjadi "${name}".`);
+        await onUpdateTherapist(editingTherapist.id, {
+          nama: name,
+          commission_rate: parsedRate
+        });
+        setSuccessMsg(`Data kapster "${name}" (Komisi ${parsedRate}% sebelum diskon) berhasil diperbarui.`);
       } else {
         const newTherapist: Therapist = {
           id: crypto.randomUUID(),
           nama: name,
-          is_active: true
+          is_active: true,
+          commission_rate: parsedRate
         };
         await onAddTherapist(newTherapist);
-        setSuccessMsg(`Kapster baru "${name}" berhasil didaftarkan.`);
+        setSuccessMsg(`Kapster baru "${name}" (Komisi ${parsedRate}% sebelum diskon) berhasil didaftarkan.`);
       }
       setIsTherapistDrawerOpen(false);
       setTherapistNameInput('');
+      setTherapistRateInput('');
       setEditingTherapist(null);
     } catch (err: any) {
       console.error('[UserManagement] Kapster submit failed:', err);
@@ -266,6 +278,7 @@ export default function UserManagementView({
             } else {
               setEditingTherapist(null);
               setTherapistNameInput('');
+              setTherapistRateInput('');
               setIsTherapistDrawerOpen(true);
             }
           }}
@@ -474,6 +487,7 @@ export default function UserManagementView({
                 <thead>
                   <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B]">
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Nama Kapster</th>
+                    <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Komisi (%)</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Status Agenda</th>
                     <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
                   </tr>
@@ -493,6 +507,11 @@ export default function UserManagementView({
                           </div>
                         </td>
                         <td className="py-4 px-6">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold font-mono bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
+                            {Number(therapist.commission_rate || 0)}%
+                          </span>
+                        </td>
+                        <td className="py-4 px-6">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[9px] font-bold border ${
                             therapist.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'
                           }`}>
@@ -505,6 +524,7 @@ export default function UserManagementView({
                               onClick={() => {
                                 setEditingTherapist(therapist);
                                 setTherapistNameInput(therapist.nama);
+                                setTherapistRateInput(String(therapist.commission_rate ?? 0));
                                 setErrorMsg(null);
                                 setSuccessMsg(null);
                                 setIsTherapistDrawerOpen(true);
@@ -512,7 +532,7 @@ export default function UserManagementView({
                               className="text-[#6F4E37] hover:text-[#4A3323] flex items-center gap-1 text-xs font-bold bg-transparent border-none cursor-pointer"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
-                              Edit Nama
+                              Edit
                             </button>
                             <button
                               onClick={() => handleToggleTherapistActive(therapist)}
@@ -543,7 +563,7 @@ export default function UserManagementView({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={3} className="py-8 text-center text-xs text-[#6E5A4B] font-semibold">
+                      <td colSpan={4} className="py-8 text-center text-xs text-[#6E5A4B] font-semibold">
                         Tidak ditemukan hasil kapster yang cocok dengan pencarian.
                       </td>
                     </tr>
@@ -711,7 +731,7 @@ export default function UserManagementView({
             <div className="px-8 py-6 border-b border-[#DFCEB8] flex justify-between items-center bg-[#FAF5EE]">
               <h3 className="text-base font-bold text-[#141414] flex items-center gap-2 font-display">
                 <Scissors className="w-5 h-5 text-[#6F4E37]" />
-                {editingTherapist ? 'Edit Nama Kapster' : 'Daftarkan Kapster Baru'}
+                {editingTherapist ? 'Edit Data Kapster' : 'Daftarkan Kapster Baru'}
               </h3>
               <button 
                 onClick={() => setIsTherapistDrawerOpen(false)}
@@ -725,8 +745,8 @@ export default function UserManagementView({
               <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
                 <p className="text-xs font-semibold text-[#6E5A4B]">
                   {editingTherapist 
-                    ? 'Ubah nama kapster untuk ditampilkan pada jadwal booking dan struk thermal.' 
-                    : 'Daftarkan kapster baru untuk penjadwalan kursi dan layanan barbershop.'}
+                    ? 'Ubah nama kapster dan persentase komisi dari total biaya layanan (sebelum diskon).' 
+                    : 'Daftarkan kapster baru beserta persentase komisi dari total biaya layanan (sebelum diskon).'}
                 </p>
 
                 <div className="space-y-1.5">
@@ -739,6 +759,27 @@ export default function UserManagementView({
                     placeholder="Contoh: Dimas / Raka"
                     className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs font-semibold text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[10px] font-bold text-[#4A3323] uppercase tracking-wider">Komisi Kapster (%) *</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      required
+                      value={therapistRateInput}
+                      onChange={(e) => setTherapistRateInput(e.target.value)}
+                      placeholder="Contoh: 30"
+                      className="w-full pl-4 pr-10 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs font-semibold font-mono text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#6E5A4B] font-bold text-xs">%</span>
+                  </div>
+                  <span className="text-[10px] text-[#7A6758] font-semibold block">
+                    Persentase komisi dari subtotal biaya layanan (sebelum diskon). Rentang 0% – 100%.
+                  </span>
                 </div>
               </div>
 

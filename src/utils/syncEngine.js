@@ -763,6 +763,7 @@ async function doFlushMutationQueue() {
             id: mut.payload.id,
             nama: mut.payload.nama,
             is_active: Boolean(mut.payload.is_active ?? true),
+            commission_rate: Math.min(100, Math.max(0, Number(mut.payload.commission_rate) || 0)),
             created_at: mut.payload.created_at || new Date().toISOString()
           })
           .select();
@@ -776,12 +777,16 @@ async function doFlushMutationQueue() {
           text: async () => JSON.stringify(error || data)
         };
       } else if (mut.type === 'UPDATE_THERAPIST') {
+        const updateBody = {};
+        if (mut.payload.nama !== undefined) updateBody.nama = mut.payload.nama;
+        if (mut.payload.is_active !== undefined) updateBody.is_active = mut.payload.is_active;
+        if (mut.payload.commission_rate !== undefined) {
+          updateBody.commission_rate = Math.min(100, Math.max(0, Number(mut.payload.commission_rate) || 0));
+        }
+
         const query = supabase
           .from('therapists')
-          .update({
-            nama: mut.payload.nama,
-            is_active: mut.payload.is_active
-          })
+          .update(updateBody)
           .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';

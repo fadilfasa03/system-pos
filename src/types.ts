@@ -12,6 +12,7 @@ export interface Therapist {
   id: string;
   nama: string;
   is_active: boolean;
+  commission_rate?: number; // Persentase komisi kapster (0-100%) dari subtotal layanan sebelum diskon
   created_at?: string;
 }
 

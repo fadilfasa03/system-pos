@@ -24,7 +24,8 @@ import {
   LogOut,
   Settings,
   Download,
-  Smartphone
+  Smartphone,
+  Coins
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
@@ -40,6 +41,7 @@ const CustomerDBView = lazy(() => import('./components/CustomerDBView'));
 const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'));
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
+const KapsterCommissionView = lazy(() => import('./components/KapsterCommissionView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
 
 import { useAuth } from './hooks/useAuth';
@@ -447,19 +449,23 @@ export default function App() {
         const { data, error } = await supabase
           .from('therapists')
           .select('*')
-          .eq('is_active', true);
+          .order('nama', { ascending: true });
         if (error) throw error;
         if (data) {
+          const normalizedTherapists: Therapist[] = data.map((t: any) => ({
+            ...t,
+            commission_rate: Number(t.commission_rate) || 0
+          }));
           // Save to IndexedDB
           const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
           const store = tx.objectStore('LOCAL_THERAPIST_CACHE');
           await store.clear();
-          for (const t of data) {
+          for (const t of normalizedTherapists) {
             await store.put(t);
           }
           await tx.done;
 
-          setTherapists(data);
+          setTherapists(normalizedTherapists);
           return;
         }
       }
@@ -1204,12 +1210,38 @@ export default function App() {
   };
 
   const handleAddTherapist = async (therapist: Therapist) => {
-    const payload = {
+    const payload: Therapist = {
       id: therapist.id,
       nama: therapist.nama,
       is_active: Boolean(therapist.is_active ?? true),
+      commission_rate: Math.min(100, Math.max(0, Number(therapist.commission_rate) || 0)),
       created_at: therapist.created_at || new Date().toISOString()
     };
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { error } = await supabase.from('therapists').insert(payload);
+        if (error) throw new Error(error.message);
+
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
+        await tx.objectStore('LOCAL_THERAPIST_CACHE').put(payload);
+        await tx.done;
+
+        setTherapists(prev => [...prev, payload]);
+        setNotifications(prev => [`Kapster baru "${therapist.nama}" disimpan ke Supabase.`, ...prev]);
+        setNotificationsCount(n => n + 1);
+        return;
+      } catch (err: any) {
+        const msg = err?.message || '';
+        const isNetworkError = msg.includes('Failed to fetch') || msg.includes('NetworkError');
+        if (!isNetworkError) {
+          console.error('Failed to insert therapist on Supabase:', err);
+          throw err;
+        }
+      }
+    }
 
     try {
       const db = await openSecureDB();
@@ -1224,43 +1256,75 @@ export default function App() {
 
       setNotifications(prev => [`Kapster baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
       setNotificationsCount(n => n + 1);
-
-      if (isOnline) {
-        triggerManualSync();
-      }
     } catch (err: any) {
       console.error("Failed to process therapist creation:", err);
+      throw err;
     }
   };
 
   const handleUpdateTherapist = async (id: string, updates: Partial<Therapist>) => {
+    const normalizedUpdates: Partial<Therapist> = { ...updates };
+    if (normalizedUpdates.commission_rate !== undefined) {
+      normalizedUpdates.commission_rate = Math.min(100, Math.max(0, Number(normalizedUpdates.commission_rate) || 0));
+    }
+
+    const existing = therapists.find(t => t.id === id);
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { error } = await supabase
+          .from('therapists')
+          .update(normalizedUpdates)
+          .eq('id', id);
+        if (error) throw new Error(error.message);
+
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
+        const store = tx.objectStore('LOCAL_THERAPIST_CACHE');
+        const cached = (await store.get(id)) || existing || { id, nama: '', is_active: true };
+        const updated: Therapist = { ...cached, ...normalizedUpdates };
+        await store.put(updated);
+        await tx.done;
+
+        setTherapists(prev => prev.map(t => t.id === id ? updated : t));
+        setNotifications(prev => [`Data kapster "${updated.nama}" diperbarui di Supabase.`, ...prev]);
+        setNotificationsCount(n => n + 1);
+        return;
+      } catch (err: any) {
+        const msg = err?.message || '';
+        const isNetworkError = msg.includes('Failed to fetch') || msg.includes('NetworkError');
+        if (!isNetworkError) {
+          console.error('Failed to update therapist on Supabase:', err);
+          throw err;
+        }
+      }
+    }
+
     try {
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_THERAPIST_CACHE', 'readwrite');
       const store = tx.objectStore('LOCAL_THERAPIST_CACHE');
-      const cached = await store.get(id);
+      const cached = (await store.get(id)) || existing;
 
       if (!cached) {
         throw new Error(`Therapist with ID ${id} not found in cache.`);
       }
 
-      const updated = { ...cached, ...updates };
+      const updated: Therapist = { ...cached, ...normalizedUpdates };
       await store.put(updated);
       await tx.done;
 
       setTherapists(prev => prev.map(t => t.id === id ? updated : t));
 
-      await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...updates } });
+      await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...normalizedUpdates } });
       await loadQueueCounts();
 
       setNotifications(prev => [`Data kapster "${updated.nama}" diperbarui secara lokal.`, ...prev]);
       setNotificationsCount(n => n + 1);
-
-      if (isOnline) {
-        triggerManualSync();
-      }
     } catch (err: any) {
       console.error("Failed to update therapist:", err);
+      throw err;
     }
   };
 
@@ -1311,6 +1375,7 @@ export default function App() {
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
       case 'appointments': return 'Board Jadwal Kapster';
+      case 'commissions': return 'Komisi Kapster';
       case 'users': return 'Manajemen Staf & Kapster';
       case 'settings': return 'System Settings';
       default: return "Gentlemen's Barbershop";
@@ -1620,6 +1685,31 @@ export default function App() {
             </Suspense>
           )}
  
+          {currentTab === 'commissions' && (
+            userRole === 'Owner/Manager' ? (
+              <Suspense fallback={
+                <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                  <div className="w-8 h-8 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-[#6E5A4B] font-semibold">Memuat Laporan Komisi Kapster...</p>
+                </div>
+              }>
+                <KapsterCommissionView
+                  therapists={therapists}
+                  isOnline={isOnline}
+                  offlineQueue={offlineQueue}
+                />
+              </Suspense>
+            ) : (
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <Lock className="w-12 h-12 text-[#6F4E37] mx-auto" />
+                <h3 className="text-base font-semibold text-[#141414]">Akses Laporan Komisi Dibatasi</h3>
+                <p className="text-sm text-[#6E5A4B] leading-relaxed font-normal">
+                  Hanya pengguna dengan peran <strong className="font-semibold text-[#141414]">Owner/Manager</strong> yang diizinkan melihat laporan komisi kapster.
+                </p>
+              </div>
+            )
+          )}
+
           {currentTab === 'users' && (
             userRole === 'Owner/Manager' ? (
               <Suspense fallback={
@@ -1898,6 +1988,15 @@ export default function App() {
                 <Bookmark className="w-4 h-4" />
                 <span>Katalog Layanan</span>
               </button>
+              {userRole === 'Owner/Manager' && (
+                <button 
+                  onClick={() => { setCurrentTab('commissions'); setIsMobileMenuOpen(false); }}
+                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'commissions' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
+                >
+                  <Coins className="w-4 h-4" />
+                  <span>Komisi Kapster</span>
+                </button>
+              )}
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('users'); setIsMobileMenuOpen(false); }}
