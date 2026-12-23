@@ -371,20 +371,20 @@ export default function DashboardView({
   const trendBadge = useMemo(() => {
     if (revenueTrend === 'Up') {
       return (
-        <span className="bg-green-50 border border-green-200 text-green-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
+        <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
           ▲ Tren: Meningkat
         </span>
       );
     }
     if (revenueTrend === 'Down') {
       return (
-        <span className="bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
+        <span className="bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
           ▼ Tren: Menurun
         </span>
       );
     }
     return (
-      <span className="bg-zinc-50 border border-zinc-200 text-zinc-600 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
+      <span className="bg-[#FAF5EE] border border-[#DFCEB8] text-[#6E5A4B] text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-0.5 font-mono uppercase tracking-wide">
         ■ Tren: Stabil
       </span>
     );
@@ -445,42 +445,42 @@ export default function DashboardView({
   // Sync status configuration mapping
   const syncStatusConfig = {
     HEALTHY: {
-      bg: 'bg-green-50 border-green-200 border-l-green-500 text-green-950',
-      icon: <ShieldCheck className="w-5 h-5 text-green-600" />,
+      bg: 'bg-emerald-50 border-emerald-200 border-l-emerald-600 text-emerald-900',
+      icon: <ShieldCheck className="w-5 h-5 text-emerald-600" />,
       title: 'Sistem Sinkronisasi Sehat',
       desc: 'Semua transaksi offline berhasil terunggah. Cloud database terintegrasi sempurna.'
     },
     WARNING: {
-      bg: 'bg-amber-50 border-amber-200 border-l-amber-500 text-amber-950',
+      bg: 'bg-amber-50 border-amber-200 border-l-amber-600 text-amber-900',
       icon: <Shield className="w-5 h-5 text-amber-600 animate-pulse" />,
       title: 'Menunggu Sinkronisasi',
       desc: `Sistem sedang offline atau terdapat ${queueCount} transaksi antrean lokal menunggu konektivitas pulih.`
     },
     CRITICAL: {
-      bg: 'bg-rose-50 border-rose-200 border-l-rose-500 text-rose-950',
-      icon: <ShieldAlert className="w-5 h-5 text-rose-600 animate-bounce" />,
+      bg: 'bg-red-50 border-red-200 border-l-red-600 text-red-900',
+      icon: <ShieldAlert className="w-5 h-5 text-red-600 animate-bounce" />,
       title: 'Butuh Tindakan SRE',
       desc: 'Terdapat transaksi gagal (Quarantined / DLQ) yang membutuhkan perhatian Administrator sistem.'
     }
   }[syncStatus] || {
-    bg: 'bg-zinc-50 border-zinc-200 border-l-zinc-500 text-zinc-950',
-    icon: <Info className="w-5 h-5 text-zinc-600 font-semibold font-semibold" />,
+    bg: 'bg-[#FCF9F4] border-[#DFCEB8] border-l-[#6F4E37] text-[#141414]',
+    icon: <Info className="w-5 h-5 text-[#6F4E37] font-semibold" />,
     title: 'Status Sinkronisasi',
     desc: 'Memuat status sinkronisasi sistem...'
   };
 
   return (
-    <div className="space-y-6 font-sans bg-[#FAFAFA]" id="dashboard-view">
+    <div className="space-y-6 font-sans bg-[#F2E7D8]" id="dashboard-view">
       
       {/* ── Page Header ── */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-xl font-extrabold text-[#C0365A] tracking-tight">Dashboard</h2>
-          <p className="text-[11px] font-bold text-[#F7477B] uppercase tracking-widest mt-0.5 opacity-70">Fenina Salon &amp; Reflexology</p>
+          <h2 className="text-xl font-extrabold text-[#141414] tracking-tight font-display">Dashboard</h2>
+          <p className="text-[11px] font-bold text-[#6F4E37] uppercase tracking-widest mt-0.5">Gentlemen&apos;s Barbershop</p>
         </div>
-        <div className="flex items-center gap-2 bg-white border border-[#FFE4EC] rounded-full px-3 py-1.5 shadow-[0_2px_8px_rgba(247,71,123,0.06)]">
-          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isOnline ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`} />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-600">
+        <div className="flex items-center gap-2 bg-[#FCF9F4] border border-[#DFCEB8] rounded-full px-3 py-1.5 shadow-premium-sm">
+          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-[#141414]">
             {isOnline ? 'Supabase Terhubung' : 'Mode Offline'}
           </span>
         </div>
@@ -488,7 +488,7 @@ export default function DashboardView({
       
       {/* ── Safe Mode Banner ── */}
       {safeModeViewModel.isSafeModeActive && (
-        <div className="bg-red-600 text-white font-semibold text-xs px-6 py-4 rounded-2xl flex items-center gap-3 shadow-[0_4px_16px_rgba(220,38,38,0.30)] select-none animate-pulse">
+        <div className="bg-red-700 text-white font-semibold text-xs px-6 py-4 rounded-2xl flex items-center gap-3 shadow-[0_4px_16px_rgba(220,38,38,0.30)] select-none animate-pulse">
           <ShieldAlert className="w-5 h-5 text-white flex-shrink-0" />
           <div className="flex-1">
             <span className="uppercase tracking-widest block font-bold text-[10px]">SAFE MODE ACTIVE</span>
@@ -501,87 +501,87 @@ export default function DashboardView({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         
         {/* KPI 1: Daily Revenue */}
-        <div className="bg-white rounded-2xl p-5 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col gap-3 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(247,71,123,0.12)] transition-all duration-200">
+        <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:-translate-y-0.5 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Pendapatan Hari Ini</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FFF0F5] flex items-center justify-center">
-              <TrendingUp className="w-3.5 h-3.5 text-[#F7477B]" />
+            <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-widest">Pendapatan Hari Ini</span>
+            <div className="w-7 h-7 rounded-lg bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center">
+              <TrendingUp className="w-3.5 h-3.5 text-[#6F4E37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-[#C0365A] tracking-tight leading-none">
+          <div className="text-xl font-extrabold text-[#141414] tracking-tight leading-none">
             Rp {totalSalesToday.toLocaleString('id-ID')}
           </div>
           {revenueGrowthPercentage > 0 ? (
-            <span className="text-[10px] font-semibold text-green-600 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-green-600" /> +{revenueGrowthPercentage.toFixed(1)}% dari kemarin
+            <span className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-600" /> +{revenueGrowthPercentage.toFixed(1)}% dari kemarin
             </span>
           ) : revenueGrowthPercentage < 0 ? (
-            <span className="text-[10px] font-semibold text-rose-600 flex items-center gap-1">
-              <TrendingDown className="w-3.5 h-3.5 text-rose-600" /> {revenueGrowthPercentage.toFixed(1)}% dari kemarin
+            <span className="text-[10px] font-semibold text-red-600 flex items-center gap-1">
+              <TrendingDown className="w-3.5 h-3.5 text-red-600" /> {revenueGrowthPercentage.toFixed(1)}% dari kemarin
             </span>
           ) : (
-            <span className="text-[10px] font-semibold text-zinc-400 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-zinc-400" /> +0% dari kemarin
+            <span className="text-[10px] font-semibold text-[#7A6758] flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5 text-[#7A6758]" /> +0% dari kemarin
             </span>
           )}
         </div>
 
         {/* KPI 2: Transaction Count */}
-        <div className="bg-white rounded-2xl p-5 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col gap-3 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(247,71,123,0.12)] transition-all duration-200">
+        <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:-translate-y-0.5 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Transaksi</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FFF0F5] flex items-center justify-center">
-              <Receipt className="w-3.5 h-3.5 text-[#F7477B]" />
+            <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-widest">Total Transaksi</span>
+            <div className="w-7 h-7 rounded-lg bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center">
+              <Receipt className="w-3.5 h-3.5 text-[#6F4E37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-[#C0365A] tracking-tight leading-none">
+          <div className="text-xl font-extrabold text-[#141414] tracking-tight leading-none">
             {successTransactionsCount}
           </div>
           {transactionGrowthDiff > 0 ? (
-            <span className="text-[10px] font-semibold text-green-600 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-green-600" /> +{transactionGrowthDiff} kemarin
+            <span className="text-[10px] font-semibold text-emerald-700 flex items-center gap-1">
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-600" /> +{transactionGrowthDiff} kemarin
             </span>
           ) : transactionGrowthDiff < 0 ? (
-            <span className="text-[10px] font-semibold text-rose-600 flex items-center gap-1">
-              <TrendingDown className="w-3.5 h-3.5 text-rose-600" /> {transactionGrowthDiff} kemarin
+            <span className="text-[10px] font-semibold text-red-600 flex items-center gap-1">
+              <TrendingDown className="w-3.5 h-3.5 text-red-600" /> {transactionGrowthDiff} kemarin
             </span>
           ) : (
-            <span className="text-[10px] font-semibold text-zinc-400 flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-zinc-400" /> +0 kemarin
+            <span className="text-[10px] font-semibold text-[#7A6758] flex items-center gap-1">
+              <Activity className="w-3.5 h-3.5 text-[#7A6758]" /> +0 kemarin
             </span>
           )}
         </div>
 
         {/* KPI 3: Average Ticket */}
-        <div className="bg-white rounded-2xl p-5 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col gap-3 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(247,71,123,0.12)] transition-all duration-200">
+        <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:-translate-y-0.5 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Rata-rata Kunjungan</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FFF0F5] flex items-center justify-center">
-              <Wallet className="w-3.5 h-3.5 text-[#F7477B]" />
+            <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-widest">Rata-rata Kunjungan</span>
+            <div className="w-7 h-7 rounded-lg bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center">
+              <Wallet className="w-3.5 h-3.5 text-[#6F4E37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-[#C0365A] tracking-tight leading-none">
+          <div className="text-xl font-extrabold text-[#141414] tracking-tight leading-none">
             Rp {averageTicketSize.toLocaleString('id-ID')}
           </div>
-          <span className="text-[10px] font-semibold text-gray-400">
+          <span className="text-[10px] font-semibold text-[#7A6758]">
             Per sesi checkout
           </span>
         </div>
 
         {/* KPI 4: Queue Health */}
-        <div className="bg-white rounded-2xl p-5 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col gap-3 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(247,71,123,0.12)] transition-all duration-200">
+        <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:-translate-y-0.5 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Antrean Mutasi</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FFF0F5] flex items-center justify-center">
-              <Database className="w-3.5 h-3.5 text-[#F7477B]" />
+            <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-widest">Antrean Mutasi</span>
+            <div className="w-7 h-7 rounded-lg bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center">
+              <Database className="w-3.5 h-3.5 text-[#6F4E37]" />
             </div>
           </div>
-          <div className="text-xl font-extrabold text-[#C0365A] tracking-tight leading-none">
+          <div className="text-xl font-extrabold text-[#141414] tracking-tight leading-none">
             {queueCount > 0 ? `${queueCount}` : '0'}
           </div>
           <span className={`text-[10px] font-bold flex items-center gap-1 ${
-            syncStatus === 'HEALTHY' ? 'text-green-600' :
-            syncStatus === 'WARNING' ? 'text-amber-600' : 'text-red-600'
+            syncStatus === 'HEALTHY' ? 'text-emerald-700' :
+            syncStatus === 'WARNING' ? 'text-amber-700' : 'text-red-600'
           }`}>
             {syncStatus === 'HEALTHY' ? '● Sync Sehat' :
              syncStatus === 'WARNING' ? '▲ Menunggu Sync' : '■ Perlu Tindakan'}
@@ -589,17 +589,17 @@ export default function DashboardView({
         </div>
 
         {/* KPI 5: Active Shift */}
-        <div className="bg-white rounded-2xl p-5 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col gap-3 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(247,71,123,0.12)] transition-all duration-200">
+        <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:-translate-y-0.5 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Shift Aktif</span>
-            <div className="w-7 h-7 rounded-lg bg-[#FFF0F5] flex items-center justify-center">
-              <Clock className="w-3.5 h-3.5 text-[#F7477B]" />
+            <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-widest">Shift Aktif</span>
+            <div className="w-7 h-7 rounded-lg bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center">
+              <Clock className="w-3.5 h-3.5 text-[#6F4E37]" />
             </div>
           </div>
-          <div className="text-base font-extrabold text-[#C0365A] truncate leading-none">
+          <div className="text-base font-extrabold text-[#141414] truncate leading-none">
             {shiftSummary.shiftStatus === 'Open' ? shiftSummary.operatorName : 'Tutup'}
           </div>
-          <span className="text-[10px] font-bold text-[#F7477B] font-mono">
+          <span className="text-[10px] font-bold text-[#6F4E37] font-mono">
             {shiftSummary.shiftStatus === 'Open' ? `⏱ ${shiftSummary.shiftDuration}` : 'Tidak ada shift'}
           </span>
         </div>
@@ -611,11 +611,11 @@ export default function DashboardView({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
           {/* Revenue Trend Line Chart */}
-          <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col justify-between min-h-[350px]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-[#FFE4EC] pb-3">
+          <div className="lg:col-span-2 bg-[#FCF9F4] rounded-2xl p-6 border border-[#DFCEB8] shadow-premium-sm flex flex-col justify-between min-h-[350px]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 border-b border-[#DFCEB8] pb-3">
               <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-[#F7477B]" />
-                <h3 className="text-sm font-bold text-[#C0365A]">
+                <CalendarDays className="w-4 h-4 text-[#6F4E37]" />
+                <h3 className="text-sm font-bold text-[#141414]">
                   {timeScale === 'keseluruhan' ? 'Grafik Pendapatan' :
                    timeScale === 'harian' ? 'Grafik Pendapatan Hari Ini' :
                    timeScale === 'mingguan' ? 'Grafik Pendapatan Minggu Ini' :
@@ -626,15 +626,15 @@ export default function DashboardView({
               
               <div className="flex items-center gap-2 flex-wrap">
                 {trendBadge}
-                <div className="flex bg-[#FFF0F5] p-0.5 rounded-lg border border-[#FFE4EC]">
+                <div className="flex bg-[#EFE3D3] p-0.5 rounded-lg border border-[#DFCEB8]">
                   {(['keseluruhan', 'harian', 'mingguan', 'bulanan', 'tahunan'] as const).map((scale) => (
                     <button
                       key={scale}
                       onClick={() => setTimeScale(scale)}
                       className={`text-[9px] font-bold px-2.5 py-1 rounded-md transition-all uppercase tracking-wider cursor-pointer ${
                         timeScale === scale
-                          ? 'bg-[#F7477B] text-white shadow-[0_2px_8px_rgba(247,71,123,0.30)]'
-                          : 'text-[#C0365A]/60 hover:text-[#C0365A] hover:bg-white/80'
+                          ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                          : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
                       }`}
                     >
                       {scale === 'keseluruhan' ? 'Semua' : scale === 'harian' ? 'Hari' : scale === 'mingguan' ? 'Minggu' : scale === 'bulanan' ? 'Bulan' : 'Tahun'}
@@ -650,8 +650,8 @@ export default function DashboardView({
                   <svg viewBox="0 0 500 130" className="w-full h-full overflow-visible">
                     <defs>
                       <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#F7477B" stopOpacity="0.25" />
-                        <stop offset="100%" stopColor="#F7477B" stopOpacity="0.0" />
+                        <stop offset="0%" stopColor="#6F4E37" stopOpacity="0.28" />
+                        <stop offset="100%" stopColor="#6F4E37" stopOpacity="0.0" />
                       </linearGradient>
                     </defs>
 
@@ -665,7 +665,7 @@ export default function DashboardView({
                             y1={y} 
                             x2="485" 
                             y2={y} 
-                            stroke="#FFE4EC" 
+                            stroke="#DFCEB8" 
                             strokeWidth="1" 
                             strokeDasharray="4,4" 
                             opacity="1"
@@ -674,8 +674,8 @@ export default function DashboardView({
                             x="45" 
                             y={y + 3} 
                             textAnchor="end" 
-                            fill="#C0365A" 
-                            className="text-[9px] font-mono font-bold opacity-60"
+                            fill="#6E5A4B" 
+                            className="text-[9px] font-mono font-bold opacity-85"
                           >
                             {formatYLabel(maxRevenueValue * (1 - ratio))}
                           </text>
@@ -690,7 +690,7 @@ export default function DashboardView({
                     <path 
                       d={lineChartPoints.path} 
                       fill="none" 
-                      stroke="#F7477B" 
+                      stroke="#6F4E37" 
                       strokeWidth="2.5" 
                       strokeLinecap="round" 
                       strokeLinejoin="round" 
@@ -703,10 +703,10 @@ export default function DashboardView({
                           cx={p.x} 
                           cy={p.y} 
                           r="3" 
-                          fill="#FFFFFF" 
-                          stroke="#F7477B" 
+                          fill="#FCF9F4" 
+                          stroke="#6F4E37" 
                           strokeWidth="2"
-                          className="transition-all duration-150 group-hover/dot:fill-[#F7477B]"
+                          className="transition-all duration-150 group-hover/dot:fill-[#6F4E37]"
                         />
                         
                         <foreignObject 
@@ -716,9 +716,9 @@ export default function DashboardView({
                           height="28" 
                           className="pointer-events-none opacity-0 group-hover/dot:opacity-100 transition-opacity duration-150 z-50 overflow-visible"
                         >
-                          <div className="bg-[#C0365A] text-white text-[9px] px-1.5 py-0.5 rounded-lg shadow-[0_4px_12px_rgba(192,54,90,0.30)] text-center leading-none font-bold">
-                            <span className="block opacity-80">{p.label}</span>
-                            <span className="block mt-0.5 text-[#F9A8BF]">{p.raw}</span>
+                          <div className="bg-[#141414] text-[#E8D8C3] text-[9px] px-1.5 py-0.5 rounded-lg shadow-md text-center leading-none font-bold border border-[#6F4E37]/40">
+                            <span className="block opacity-85">{p.label}</span>
+                            <span className="block mt-0.5 text-white">{p.raw}</span>
                           </div>
                         </foreignObject>
                       </g>
@@ -731,8 +731,8 @@ export default function DashboardView({
                         x={p.x} 
                         y="125" 
                         textAnchor="middle" 
-                        fill="#C0365A" 
-                        className="text-[9px] font-bold opacity-60"
+                        fill="#6E5A4B" 
+                        className="text-[9px] font-bold opacity-85"
                       >
                         {p.label}
                       </text>
@@ -740,8 +740,8 @@ export default function DashboardView({
                   </svg>
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col items-center justify-center text-zinc-400 text-sm space-y-2 py-10">
-                  <TrendingUp className="w-8 h-8 text-zinc-300 animate-pulse" />
+                <div className="flex-1 flex flex-col items-center justify-center text-[#7A6758] text-sm space-y-2 py-10">
+                  <TrendingUp className="w-8 h-8 text-[#6F4E37]/60 animate-pulse" />
                   <span className="text-xs font-medium">
                     {timeScale === 'keseluruhan' ? 'Belum ada data pendapatan keseluruhan' :
                      timeScale === 'harian' ? 'Belum ada data pendapatan hari ini' :
@@ -753,7 +753,7 @@ export default function DashboardView({
               )}
             </div>
 
-            <div className="mt-4 pt-3 border-t border-[#FFE4EC] flex items-center justify-between text-[10px] text-[#C0365A] font-medium opacity-70">
+            <div className="mt-4 pt-3 border-t border-[#DFCEB8] flex items-center justify-between text-[10px] text-[#6E5A4B] font-medium">
               <span>
                 {timeScale === 'keseluruhan' ? 'Ikhtisar tren pendapatan tahunan keseluruhan.' :
                  timeScale === 'harian' ? 'Ikhtisar tren pendapatan kumulatif per jam.' :
@@ -761,18 +761,18 @@ export default function DashboardView({
                  timeScale === 'bulanan' ? 'Ikhtisar tren pendapatan mingguan bulan ini.' :
                  'Ikhtisar tren pendapatan bulanan tahun ini.'}
               </span>
-              <span className="text-[#F7477B] font-bold flex items-center gap-1 uppercase">
-                <Info className="w-3.5 h-3.5" /> Sync Engine Connected
+              <span className="text-[#4A3323] font-bold flex items-center gap-1 uppercase">
+                <Info className="w-3.5 h-3.5 text-[#6F4E37]" /> Sync Engine Connected
               </span>
             </div>
           </div>
 
           {/* Donut Chart: Top Services */}
-          <div className="bg-white rounded-2xl p-6 border border-[#FFE4EC] shadow-[0_2px_8px_rgba(247,71,123,0.06)] flex flex-col justify-between">
+          <div className="bg-[#FCF9F4] rounded-2xl p-6 border border-[#DFCEB8] shadow-premium-sm flex flex-col justify-between">
             <div>
-              <div className="flex justify-between items-center mb-4 border-b border-[#FFE4EC] pb-3">
-                <h3 className="text-sm font-bold text-[#C0365A] flex items-center gap-1.5">
-                  <Award className="w-4 h-4 text-[#F7477B]" />
+              <div className="flex justify-between items-center mb-4 border-b border-[#DFCEB8] pb-3">
+                <h3 className="text-sm font-bold text-[#141414] flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-[#6F4E37]" />
                   Layanan Terfavorit
                 </h3>
               </div>
@@ -785,7 +785,7 @@ export default function DashboardView({
                       cy={size / 2}
                       r={radius}
                       fill="transparent"
-                      stroke="#FAF3F4"
+                      stroke="#EAE0D2"
                       strokeWidth={strokeWidth}
                     />
                     {/* Reset accumulated percentage */}
@@ -822,8 +822,8 @@ export default function DashboardView({
                   </svg>
 
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-widest leading-none">Total</span>
-                    <span className="text-2xl font-bold text-[#6B3A44] mt-0.5 font-mono">{successTransactionsCount}</span>
+                    <span className="text-[9px] font-bold text-[#6E5A4B] uppercase tracking-widest leading-none">Total</span>
+                    <span className="text-2xl font-bold text-[#141414] mt-0.5 font-mono">{successTransactionsCount}</span>
                   </div>
                 </div>
 
@@ -832,7 +832,7 @@ export default function DashboardView({
                     <div 
                       key={idx} 
                       className={`flex items-center justify-between p-1.5 rounded-xl transition-all duration-200 cursor-pointer ${
-                        hoveredSlice === idx ? 'bg-[#FAF3F4]' : 'hover:bg-[#FAF3F4]/50'
+                        hoveredSlice === idx ? 'bg-[#F5EDE2]' : 'hover:bg-[#FAF5EE]'
                       }`}
                       onMouseEnter={() => setHoveredSlice(idx)}
                       onMouseLeave={() => setHoveredSlice(null)}
@@ -842,11 +842,11 @@ export default function DashboardView({
                           className="w-2.5 h-2.5 rounded-full" 
                           style={{ backgroundColor: item.color }} 
                         />
-                        <span className="text-xs font-semibold text-zinc-600 truncate max-w-[120px]">{item.name}</span>
+                        <span className="text-xs font-semibold text-[#4A3B31] truncate max-w-[120px]">{item.name}</span>
                       </div>
                       <div className="text-right text-xs">
-                        <span className="font-bold text-[#6B3A44] font-mono">{item.percentage}%</span>
-                        <span className="text-[10px] text-zinc-400 ml-1 font-normal">({item.count} Sesi)</span>
+                        <span className="font-bold text-[#141414] font-mono">{item.percentage}%</span>
+                        <span className="text-[10px] text-[#7A6758] ml-1 font-normal">({item.count} Sesi)</span>
                       </div>
                     </div>
                   ))}
@@ -857,11 +857,11 @@ export default function DashboardView({
 
         </div>
       ) : (
-        <div className="bg-white border border-[#F5E1E4] rounded-2xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-premium-md">
-          <Lock className="w-12 h-12 text-[#D98897] mx-auto" />
-          <h3 className="text-base font-semibold text-[#6B3A44]">Akses Analitik Dibatasi</h3>
-          <p className="text-sm text-[#6B3A44]/75 leading-relaxed font-normal">
-            Hanya pengguna dengan peran <strong>Owner/Manager</strong> yang diizinkan untuk melihat data analitik dan finansial.
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-premium-sm">
+          <Lock className="w-12 h-12 text-[#6F4E37] mx-auto" />
+          <h3 className="text-base font-semibold text-[#141414]">Akses Analitik Dibatasi</h3>
+          <p className="text-sm text-[#6E5A4B] leading-relaxed font-normal">
+            Hanya pengguna dengan peran <strong className="text-[#141414]">Owner/Manager</strong> yang diizinkan untuk melihat data analitik dan finansial.
           </p>
         </div>
       )}
@@ -870,29 +870,29 @@ export default function DashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
         {/* Active Shift Controls */}
-        <div className="bg-white rounded-2xl p-6 shadow-premium-md flex flex-col justify-between min-h-[220px]">
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-6 shadow-premium-sm flex flex-col justify-between min-h-[220px]">
           <div>
-            <h3 className="text-sm font-semibold text-[#6B3A44] mb-4 uppercase tracking-wider flex items-center gap-1.5">
-              <Unlock className="w-4 h-4 text-[#D98897]" />
+            <h3 className="text-sm font-semibold text-[#141414] mb-4 uppercase tracking-wider flex items-center gap-1.5">
+              <Unlock className="w-4 h-4 text-[#6F4E37]" />
               Shift Kasir Aktif
             </h3>
             {shiftSummary.shiftStatus === 'Open' ? (
-              <div className="space-y-4 text-xs font-semibold text-[#6B3A44]">
-                <div className="grid grid-cols-2 gap-3 border-y border-[#F5E1E4] py-3">
+              <div className="space-y-4 text-xs font-semibold text-[#141414]">
+                <div className="grid grid-cols-2 gap-3 border-y border-[#DFCEB8] py-3">
                   <div>
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Operator</span>
+                    <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-wider block">Operator</span>
                     <span className="font-bold">{shiftSummary.operatorName}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">Modal Awal</span>
+                    <span className="text-[10px] font-bold text-[#6E5A4B] uppercase tracking-wider block">Modal Awal</span>
                     <span className="font-bold font-mono">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center bg-[#FAF3F4] p-3.5 rounded-xl border border-[#F5E1E4]">
+                <div className="flex justify-between items-center bg-[#FAF5EE] p-3.5 rounded-xl border border-[#DFCEB8]">
                   <div>
-                    <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">Laci Kas Ekspektasi</span>
-                    <span className="text-sm font-bold text-primary font-mono">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
+                    <span className="text-[9px] font-bold text-[#6E5A4B] uppercase tracking-wider block">Laci Kas Ekspektasi</span>
+                    <span className="text-sm font-bold text-[#141414] font-mono">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
                   </div>
                   <button 
                     onClick={() => {
@@ -900,34 +900,34 @@ export default function DashboardView({
                       setConfirmChecked(false);
                       setIsCloseShiftModalOpen(true);
                     }}
-                    className="bg-primary text-white hover:bg-opacity-90 text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all shadow-premium-sm cursor-pointer"
+                    className="bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all shadow-premium-sm cursor-pointer"
                   >
                     Tutup Shift
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="bg-[#FAF3F4] border border-dashed border-[#F5E1E4] p-6 rounded-xl text-center flex flex-col items-center justify-center gap-2">
-                <Lock className="w-6 h-6 text-zinc-400" />
-                <p className="text-xs text-zinc-500 font-normal">Shift kasir saat ini ditutup.</p>
-                <p className="text-[10px] text-zinc-400">Silakan buka shift kasir di menu Terminal POS untuk melayani transaksi.</p>
+              <div className="bg-[#FAF5EE] border border-dashed border-[#DFCEB8] p-6 rounded-xl text-center flex flex-col items-center justify-center gap-2">
+                <Lock className="w-6 h-6 text-[#7A6758]" />
+                <p className="text-xs text-[#4A3323] font-normal">Shift kasir saat ini ditutup.</p>
+                <p className="text-[10px] text-[#7A6758]">Silakan buka shift kasir di menu Terminal POS untuk melayani transaksi.</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Sync Status & Queue Health */}
-        <div className="bg-white rounded-2xl p-6 shadow-premium-md flex flex-col justify-between min-h-[220px]">
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-6 shadow-premium-sm flex flex-col justify-between min-h-[220px]">
           <div>
-            <h3 className="text-sm font-semibold text-[#6B3A44] mb-4 uppercase tracking-wider flex items-center gap-1.5">
-              <Database className="w-4 h-4 text-[#D98897]" />
+            <h3 className="text-sm font-semibold text-[#141414] mb-4 uppercase tracking-wider flex items-center gap-1.5">
+              <Database className="w-4 h-4 text-[#6F4E37]" />
               Queue Sync Health
             </h3>
             <div className="space-y-4">
-              <div className="bg-[#FAF3F4] p-3.5 rounded-xl border border-[#F5E1E4] flex justify-between items-center">
+              <div className="bg-[#FAF5EE] p-3.5 rounded-xl border border-[#DFCEB8] flex justify-between items-center">
                 <div>
-                  <span className="text-[9px] font-bold text-zinc-500 uppercase tracking-wider block">Antrean Lokal</span>
-                  <span className="text-lg font-bold text-[#6B3A44] font-mono">{queueCount} Records</span>
+                  <span className="text-[9px] font-bold text-[#6E5A4B] uppercase tracking-wider block">Antrean Lokal</span>
+                  <span className="text-lg font-bold text-[#141414] font-mono">{queueCount} Records</span>
                 </div>
                 {queueCount > 0 && isOnline && (
                   <button 
@@ -936,7 +936,7 @@ export default function DashboardView({
                         window.dispatchEvent(new CustomEvent('pos-queue-updated'));
                       }
                     }}
-                    className="bg-white border border-[#F5E1E4] text-[#6B3A44] hover:bg-[#FAF3F4] text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer"
+                    className="bg-[#6F4E37] border border-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] text-[10px] font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer"
                   >
                     Sync Queue
                   </button>
@@ -944,12 +944,12 @@ export default function DashboardView({
               </div>
 
               {queueCount > 0 ? (
-                <div className="text-[10px] font-medium text-[#D4A15A] bg-[#FAF3F4] border border-[#F5E1E4] rounded-xl p-3 leading-relaxed">
+                <div className="text-[10px] font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-relaxed">
                   ⚠️ Ada {queueCount} data menunggu diunggah. Sinkronisasi otomatis berjalan di latar belakang.
                 </div>
               ) : (
-                <div className="text-[10px] font-semibold text-[#4F8A6B] bg-[#FAF3F4] border border-[#F5E1E4] rounded-xl p-3 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#4F8A6B]" />
+                <div className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   Semua transaksi tersinkronisasi 100% dengan cloud.
                 </div>
               )}
@@ -958,25 +958,25 @@ export default function DashboardView({
         </div>
 
         {/* Appointments Booking Stats */}
-        <div className="bg-white rounded-2xl p-6 shadow-premium-md flex flex-col justify-between min-h-[220px]">
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-6 shadow-premium-sm flex flex-col justify-between min-h-[220px]">
           <div>
-            <h3 className="text-sm font-semibold text-[#6B3A44] mb-4 uppercase tracking-wider flex items-center gap-1.5">
-              <CalendarDays className="w-4 h-4 text-[#D98897]" />
+            <h3 className="text-sm font-semibold text-[#141414] mb-4 uppercase tracking-wider flex items-center gap-1.5">
+              <CalendarDays className="w-4 h-4 text-[#6F4E37]" />
               Reservasi Hari Ini
             </h3>
-            <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#6B3A44]">
-              <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4] flex flex-col justify-between">
-                <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">Total Booking</span>
+            <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#141414]">
+              <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8] flex flex-col justify-between">
+                <span className="text-[9px] font-bold text-[#6E5A4B] uppercase tracking-wider">Total Booking</span>
                 <span className="text-lg font-bold font-mono mt-1">{bookingStats.total}</span>
               </div>
-              <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4] flex flex-col justify-between">
-                <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">Telah Selesai</span>
-                <span className="text-lg font-bold font-mono mt-1 text-[#4F8A6B]">{bookingStats.done}</span>
+              <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8] flex flex-col justify-between">
+                <span className="text-[9px] font-bold text-[#6E5A4B] uppercase tracking-wider">Telah Selesai</span>
+                <span className="text-lg font-bold font-mono mt-1 text-emerald-700">{bookingStats.done}</span>
               </div>
-              <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4] flex flex-col justify-between col-span-2 flex-row items-center justify-between">
+              <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8] flex flex-col justify-between col-span-2 flex-row items-center justify-between">
                 <div className="flex flex-col">
-                  <span className="text-[9px] font-bold text-zinc-400 uppercase tracking-wider">Sedang Layanan / Terjadwal</span>
-                  <span className="text-sm font-bold font-mono mt-0.5">
+                  <span className="text-[9px] font-bold text-[#6E5A4B] uppercase tracking-wider">Sedang Cukur / Terjadwal</span>
+                  <span className="text-sm font-bold font-mono mt-0.5 text-[#141414]">
                     {bookingStats.inProgress} Layanan · {bookingStats.scheduled} Terjadwal
                   </span>
                 </div>
@@ -989,76 +989,76 @@ export default function DashboardView({
 
       {/* ────────────────── SRE TELEMETRY COLLAPSIBLE PANEL ────────────────── */}
       {userRole === 'Owner/Manager' && systemDiagnostics !== null && (
-        <section className="bg-white border border-[#F5E1E4] rounded-2xl p-4 shadow-premium-sm">
+        <section className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 shadow-premium-sm">
           <button 
             onClick={() => setIsSystemDiagnosticsOpen(!isSystemDiagnosticsOpen)}
-            className="w-full flex justify-between items-center text-xs font-bold text-[#6B3A44] uppercase tracking-wider cursor-pointer"
+            className="w-full flex justify-between items-center text-xs font-bold text-[#141414] uppercase tracking-wider cursor-pointer"
           >
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4.5 h-4.5 text-[#C5A880]" />
+              <ShieldCheck className="w-4.5 h-4.5 text-[#6F4E37]" />
               <span>SRE Diagnostics &amp; Telemetry Panel</span>
             </div>
-            <div className="flex items-center gap-2 bg-[#FAF3F4] border border-[#F5E1E4] px-2.5 py-1 rounded-xl text-[9px]">
+            <div className="flex items-center gap-2 bg-[#FAF5EE] border border-[#DFCEB8] px-2.5 py-1 rounded-xl text-[9px] text-[#4A3323]">
               OWNER MODE
-              {isSystemDiagnosticsOpen ? <ChevronUp className="w-3.5 h-3.5 text-[#C5A880]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#C5A880]" />}
+              {isSystemDiagnosticsOpen ? <ChevronUp className="w-3.5 h-3.5 text-[#6F4E37]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#6F4E37]" />}
             </div>
           </button>
 
           {isSystemDiagnosticsOpen && (
-            <div className="mt-4 pt-4 border-t border-[#F5E1E4] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold text-zinc-700">
+            <div className="mt-4 pt-4 border-t border-[#DFCEB8] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold text-[#4A3B31]">
               <div className="space-y-4">
-                <h4 className="text-[10px] font-bold text-[#6B3A44] uppercase tracking-widest border-b border-zinc-100 pb-1">Circuit Breaker &amp; Clock Sync</h4>
+                <h4 className="text-[10px] font-bold text-[#4A3323] uppercase tracking-widest border-b border-[#DFCEB8] pb-1">Circuit Breaker &amp; Clock Sync</h4>
                 
                 <div className="grid grid-cols-2 gap-3 font-mono">
-                  <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4]">
-                    <span className="text-[9px] font-bold text-zinc-400 uppercase block mb-1">Breaker Status</span>
-                    <span className={`text-xs font-bold ${systemDiagnostics.circuitBreakerStatus === 'CLOSED' ? 'text-[#4F8A6B]' : 'text-[#C85C5C]'}`}>
+                  <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8]">
+                    <span className="text-[9px] font-bold text-[#6E5A4B] uppercase block mb-1">Breaker Status</span>
+                    <span className={`text-xs font-bold ${systemDiagnostics.circuitBreakerStatus === 'CLOSED' ? 'text-emerald-700' : 'text-red-600'}`}>
                       {systemDiagnostics.circuitBreakerStatus}
                     </span>
                   </div>
-                  <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4]">
-                    <span className="text-[9px] font-bold text-zinc-400 uppercase block mb-1">Sync Failures</span>
-                    <span className="text-xs font-bold text-[#C85C5C]">{systemDiagnostics.circuitBreakerFailures}</span>
+                  <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8]">
+                    <span className="text-[9px] font-bold text-[#6E5A4B] uppercase block mb-1">Sync Failures</span>
+                    <span className="text-xs font-bold text-red-600">{systemDiagnostics.circuitBreakerFailures}</span>
                   </div>
-                  <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4] col-span-2 flex justify-between items-center">
+                  <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8] col-span-2 flex justify-between items-center">
                     <div>
-                      <span className="text-[9px] font-bold text-zinc-400 uppercase block mb-1">Clock Drift</span>
-                      <span className="text-xs font-bold text-[#6B3A44]">{systemDiagnostics.clockDriftMs} ms</span>
+                      <span className="text-[9px] font-bold text-[#6E5A4B] uppercase block mb-1">Clock Drift</span>
+                      <span className="text-xs font-bold text-[#141414]">{systemDiagnostics.clockDriftMs} ms</span>
                     </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${Math.abs(systemDiagnostics.clockDriftMs) < 5000 ? 'bg-green-100 text-[#4F8A6B]' : 'bg-amber-100 text-[#D4A15A]'}`}>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${Math.abs(systemDiagnostics.clockDriftMs) < 5000 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
                       {Math.abs(systemDiagnostics.clockDriftMs) < 5000 ? 'NORMAL' : 'DRIFTED'}
                     </span>
                   </div>
                 </div>
 
-                <div className="bg-[#FAF3F4] p-3 rounded-xl border border-[#F5E1E4] flex justify-between items-center font-mono">
-                  <span className="text-xs text-zinc-600">Integrity Checker Status</span>
-                  <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${systemDiagnostics.integrityStatus === 'CLEAN' ? 'bg-green-100 text-[#4F8A6B]' : 'bg-rose-100 text-[#C85C5C]'}`}>
+                <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8] flex justify-between items-center font-mono">
+                  <span className="text-xs text-[#4A3B31]">Integrity Checker Status</span>
+                  <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${systemDiagnostics.integrityStatus === 'CLEAN' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
                     {systemDiagnostics.integrityStatus}
                   </span>
                 </div>
               </div>
 
               <div className="space-y-4">
-                <h4 className="text-[10px] font-bold text-[#6B3A44] uppercase tracking-widest border-b border-zinc-100 pb-1">Dead Letter Queue (Quarantined)</h4>
+                <h4 className="text-[10px] font-bold text-[#4A3323] uppercase tracking-widest border-b border-[#DFCEB8] pb-1">Dead Letter Queue (Quarantined)</h4>
                 {systemDiagnostics.localIssues && systemDiagnostics.localIssues.length > 0 ? (
-                  <div className="max-h-40 overflow-y-auto space-y-2 border border-rose-100 p-2 rounded-xl bg-rose-50/50">
+                  <div className="max-h-40 overflow-y-auto space-y-2 border border-red-200 p-2 rounded-xl bg-red-50/70">
                     {systemDiagnostics.localIssues.map((issue: any, index: number) => (
-                      <div key={index} className="p-2.5 bg-white rounded-lg border border-rose-200/50 font-mono text-xs leading-tight space-y-1">
-                        <div className="flex justify-between items-center text-rose-800">
+                      <div key={index} className="p-2.5 bg-[#FCF9F4] rounded-lg border border-red-200 font-mono text-xs leading-tight space-y-1">
+                        <div className="flex justify-between items-center text-red-700">
                           <span className="font-bold">{issue.type}</span>
-                          <span className="text-zinc-400 text-[10px]">{issue.quarantinedAt?.split('T')[1]?.substring(0,8)}</span>
+                          <span className="text-[#7A6758] text-[10px]">{issue.quarantinedAt?.split('T')[1]?.substring(0,8)}</span>
                         </div>
-                        <p className="text-zinc-600 truncate">Err: {issue.errorLog}</p>
-                        <span className="text-zinc-400 text-[10px] block select-all">Correlation: {issue.correlationId}</span>
+                        <p className="text-[#4A3B31] truncate">Err: {issue.errorLog}</p>
+                        <span className="text-[#7A6758] text-[10px] block select-all">Correlation: {issue.correlationId}</span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="bg-green-50 border border-green-200 text-[#4F8A6B] p-4 rounded-xl text-center flex flex-col items-center justify-center gap-1 min-h-[120px]">
-                    <Database className="w-6 h-6 text-[#4F8A6B] mb-1" />
+                  <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl text-center flex flex-col items-center justify-center gap-1 min-h-[120px]">
+                    <Database className="w-6 h-6 text-emerald-600 mb-1" />
                     <p className="text-xs font-bold">Dead Letter Queue Clean</p>
-                    <p className="text-[10px] text-green-700/80">No quarantined sync mutations detected.</p>
+                    <p className="text-[10px] text-emerald-700">No quarantined sync mutations detected.</p>
                   </div>
                 )}
               </div>
@@ -1070,49 +1070,49 @@ export default function DashboardView({
       {/* ────────────────── SHIFT CLOSE DOUBLE CONFIRMATION MODAL ────────────────── */}
       {isCloseShiftModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#261C1D]/40 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
+          <div className="absolute inset-0 bg-[#141414]/60 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
           
-          <div className="relative bg-white border border-[#F5E1E4] max-w-md w-full rounded-3xl p-6 shadow-premium-lg overflow-hidden">
-            <div className="flex justify-between items-center pb-3 border-b border-[#F5E1E4]">
-              <h3 className="text-base font-bold text-[#6B3A44] flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-[#D98897]" />
+          <div className="relative bg-[#FCF9F4] border border-[#DFCEB8] max-w-md w-full rounded-3xl p-6 shadow-premium-lg overflow-hidden">
+            <div className="flex justify-between items-center pb-3 border-b border-[#DFCEB8]">
+              <h3 className="text-base font-bold text-[#141414] flex items-center gap-1.5 font-display">
+                <Lock className="w-4 h-4 text-[#6F4E37]" />
                 Konfirmasi Tutup Shift
               </h3>
-              <button onClick={() => setIsCloseShiftModalOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold cursor-pointer">
+              <button onClick={() => setIsCloseShiftModalOpen(false)} className="text-[#6E5A4B] hover:text-[#141414] font-bold cursor-pointer">
                 ✕
               </button>
             </div>
 
             <div className="mt-4 space-y-4">
-              <div className="bg-[#FAF3F4] p-4 rounded-2xl border border-[#F5E1E4] space-y-3 text-xs font-semibold text-[#6B3A44]">
+              <div className="bg-[#FAF5EE] p-4 rounded-2xl border border-[#DFCEB8] space-y-3 text-xs font-semibold text-[#141414]">
                 <div className="flex justify-between items-center">
-                  <span className="text-zinc-500 font-normal">Operator Sesi:</span>
+                  <span className="text-[#6E5A4B] font-normal">Operator Sesi:</span>
                   <span className="font-bold">{shiftSummary.operatorName}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-zinc-500 font-normal">Modal Awal:</span>
+                  <span className="text-[#6E5A4B] font-normal">Modal Awal:</span>
                   <span className="font-bold font-mono">Rp {shiftSummary.startingCash.toLocaleString('id-ID')}</span>
                 </div>
-                <div className="flex justify-between items-center border-t border-[#F5E1E4] pt-2">
-                  <span className="text-zinc-500 font-normal font-bold">Ekspektasi Uang di Laci:</span>
-                  <span className="font-bold text-primary font-mono text-sm">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
+                <div className="flex justify-between items-center border-t border-[#DFCEB8] pt-2">
+                  <span className="text-[#6E5A4B] font-normal font-bold">Ekspektasi Uang di Laci:</span>
+                  <span className="font-bold text-[#141414] font-mono text-sm">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
                 </div>
               </div>
 
               {/* Input Actual Cash */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-500">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#4A3323]">
                   Uang Tunai Fisik Aktual di Laci (Rupiah)
                 </label>
                 <div className="relative rounded-xl shadow-premium-sm">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                    <span className="text-zinc-400 text-sm font-bold">Rp</span>
+                    <span className="text-[#6E5A4B] text-sm font-bold">Rp</span>
                   </div>
                   <input
                     type="number"
                     value={actualCashInput}
                     onChange={(e) => setActualCashInput(e.target.value)}
-                    className="w-full bg-[#FAF3F4] border border-[#F5E1E4] rounded-xl pl-9 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#D98897] font-mono text-[#6B3A44]"
+                    className="w-full bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl pl-9 pr-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#6F4E37] font-mono text-[#141414] placeholder:text-[#9C8B7A]"
                     placeholder="Masukkan jumlah fisik kas laci..."
                   />
                 </div>
@@ -1120,11 +1120,11 @@ export default function DashboardView({
 
               {/* Variance display */}
               {actualCashInput.trim() !== '' && (
-                <div className="flex justify-between items-center p-3 rounded-xl border text-xs font-bold font-mono bg-[#FAF3F4] border-[#F5E1E4] text-[#6B3A44]">
+                <div className="flex justify-between items-center p-3 rounded-xl border text-xs font-bold font-mono bg-[#FAF5EE] border-[#DFCEB8] text-[#141414]">
                   <span>Selisih (Variance):</span>
                   <span className={`${
-                    calculatedVariance === 0 ? 'text-[#4F8A6B]' :
-                    calculatedVariance > 0 ? 'text-[#4F8A6B]' : 'text-[#C85C5C]'
+                    calculatedVariance === 0 ? 'text-emerald-700' :
+                    calculatedVariance > 0 ? 'text-emerald-700' : 'text-red-600'
                   }`}>
                     {calculatedVariance === 0 ? 'Sesuai (Rp 0)' :
                      calculatedVariance > 0 ? `Surplus +Rp ${calculatedVariance.toLocaleString('id-ID')}` :
@@ -1140,9 +1140,9 @@ export default function DashboardView({
                   id="confirm-close-check"
                   checked={confirmChecked}
                   onChange={(e) => setConfirmChecked(e.target.checked)}
-                  className="mt-0.5 rounded text-primary focus:ring-primary w-3.5 h-3.5 cursor-pointer"
+                  className="mt-0.5 rounded accent-[#6F4E37] w-3.5 h-3.5 cursor-pointer"
                 />
-                <label htmlFor="confirm-close-check" className="text-xs font-semibold text-zinc-500 leading-tight cursor-pointer">
+                <label htmlFor="confirm-close-check" className="text-xs font-semibold text-[#4A3B31] leading-tight cursor-pointer">
                   Saya mengonfirmasi bahwa penghitungan uang kas fisik aktual di laci kasir telah sesuai dengan isian di atas.
                 </label>
               </div>
@@ -1151,7 +1151,7 @@ export default function DashboardView({
             <div className="mt-6 flex gap-3">
               <button
                 onClick={() => setIsCloseShiftModalOpen(false)}
-                className="flex-1 bg-white border border-[#F5E1E4] text-zinc-500 hover:bg-[#FAF3F4]/50 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all cursor-pointer text-center"
+                className="flex-1 bg-[#F5EDE2] border border-[#DFCEB8] text-[#4A3323] hover:bg-[#E8D8C3] text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all cursor-pointer text-center"
               >
                 Batalkan
               </button>
@@ -1160,8 +1160,8 @@ export default function DashboardView({
                 disabled={!confirmChecked || actualCashInput.trim() === ''}
                 className={`flex-1 text-xs font-bold uppercase tracking-wider py-3 rounded-xl transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer ${
                   confirmChecked && actualCashInput.trim() !== ''
-                    ? 'bg-primary text-white hover:bg-opacity-95 shadow-premium-sm'
-                    : 'bg-[#FAF3F4] border border-[#F5E1E4] text-zinc-300 cursor-not-allowed'
+                    ? 'bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] shadow-premium-sm'
+                    : 'bg-[#E5D7C6] border border-[#DFCEB8] text-[#9C8B7A] cursor-not-allowed'
                 }`}
               >
                 <Lock className="w-3.5 h-3.5" />

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, ShoppingBag } from 'lucide-react';
+import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, Scissors, Loader2 } from 'lucide-react';
 import { CartItem, Customer, Discount } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
@@ -16,6 +16,7 @@ interface CartPanelProps {
   customers: Customer[];
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
+  isCheckingOut?: boolean;
   hasPendingClose: boolean;
   requiresOfflineVerification: boolean;
   offlineVerificationMode: 'sender' | 'photo';
@@ -44,6 +45,7 @@ export default function CartPanel({
   customers,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
+  isCheckingOut = false,
   hasPendingClose,
   requiresOfflineVerification,
   offlineVerificationMode,
@@ -59,28 +61,27 @@ export default function CartPanel({
   isOnline,
 }: CartPanelProps) {
   
-  // Get dynamic loyalty tier badge classes
   const getTierGradient = (tier: string) => {
     switch (tier) {
       case 'Platinum':
-        return 'from-slate-200 to-zinc-400 text-zinc-900 border border-zinc-300';
+        return 'from-[#2A2624] to-[#141414] text-[#E8D8C3] border border-[#141414]';
       case 'Gold':
-        return 'from-amber-200 to-yellow-400 text-amber-950 border border-amber-300';
+        return 'from-[#8B6347] to-[#6F4E37] text-[#FCF9F4] border border-[#6F4E37]';
       case 'Silver':
       default:
-        return 'from-rose-100 to-zinc-300 text-rose-950 border border-rose-200';
+        return 'from-[#F2E7D8] to-[#E8D8C3] text-[#4A3323] border border-[#DFCEB8]';
     }
   };
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col h-full lg:h-[calc(100vh-140px)] bg-white border border-[#FFE4EC] rounded-2xl shadow-[0_8px_24px_rgba(247,71,123,0.08)] overflow-hidden font-sans">
+    <aside className="w-full flex-shrink-0 flex flex-col h-full lg:h-[calc(100vh-140px)] bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-md overflow-hidden font-sans">
       
       {/* Customer Header Selector */}
-      <div className="p-4 border-b border-[#FFE4EC] bg-white space-y-3">
+      <div className="p-4 border-b border-[#DFCEB8] bg-[#FAF5EE] space-y-3">
         {CHECKOUT_V2_ENABLED ? (
-          <div className="p-3 bg-[#FFF0F5] border border-[#FFE4EC] rounded-xl flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-[#F7477B] mt-0.5 flex-shrink-0" />
-            <span className="text-[10px] font-semibold text-[#C0365A] leading-relaxed">
+          <div className="p-3 bg-[#F2E7D8] border border-[#DFCEB8] rounded-xl flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-[#6F4E37] mt-0.5 flex-shrink-0" />
+            <span className="text-[10px] font-semibold text-[#4A3323] leading-relaxed">
               Checkout Cepat Aktif — Data pelanggan dapat ditambahkan setelah transaksi selesai.
             </span>
           </div>
@@ -88,11 +89,12 @@ export default function CartPanel({
           <div className="flex justify-between items-center">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-[#C0365A] truncate">{activeCustomer.name}</h3>
+                <h3 className="text-sm font-bold text-[#141414] truncate">{activeCustomer.name}</h3>
                 <select
                   value={selectedCustomerId}
                   onChange={(e) => setSelectedCustomerId(e.target.value)}
-                  className="text-[10px] font-bold bg-[#FFF0F5] px-2 py-1 rounded-lg border border-[#FFE4EC] text-[#C0365A] focus:outline-none focus:border-[#F7477B] cursor-pointer"
+                  disabled={isCheckingOut}
+                  className="text-[10px] font-bold bg-[#FCF9F4] px-2 py-1 rounded-lg border border-[#DFCEB8] text-[#4A3323] focus:outline-none focus:border-[#6F4E37] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -100,7 +102,7 @@ export default function CartPanel({
                 </select>
               </div>
               <span className={`mt-1.5 inline-block text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider bg-gradient-to-r ${getTierGradient(activeCustomer.tier)}`}>
-                💎 {activeCustomer.tier} MEMBER
+                ★ {activeCustomer.tier} MEMBER
               </span>
             </div>
           </div>
@@ -111,20 +113,21 @@ export default function CartPanel({
       <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
         {cart.length > 0 ? (
           cart.map((item) => (
-            <div key={item.treatment.id} className="flex justify-between items-start border-b border-[#FFE4EC]/70 pb-3">
+            <div key={item.treatment.id} className="flex justify-between items-start border-b border-[#E8D8C3] pb-3">
               <div className="flex-1 min-w-0 pr-2">
-                <h4 className="text-xs font-bold text-gray-800 truncate leading-normal">{item.treatment.nama_layanan}</h4>
-                <p className="text-[10px] text-gray-400 mt-1 font-semibold">
+                <h4 className="text-xs font-bold text-[#141414] truncate leading-normal">{item.treatment.nama_layanan}</h4>
+                <p className="text-[10px] text-[#7A6758] mt-1 font-semibold">
                   {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
                 </p>
               </div>
               <div className="text-right flex flex-col items-end flex-shrink-0 ml-2">
-                <span className="text-xs font-bold text-[#C0365A] font-mono whitespace-nowrap">
+                <span className="text-xs font-bold text-[#4A3323] font-mono whitespace-nowrap">
                   Rp {(item.treatment.harga_jual * item.quantity).toLocaleString('id-ID')}
                 </span>
                 <button
                   onClick={() => removeFromCart(item.treatment.id)}
-                  className="text-red-400 mt-2 opacity-70 hover:opacity-100 transition-opacity p-1.5 hover:bg-rose-50 rounded-xl cursor-pointer"
+                  disabled={isCheckingOut}
+                  className="text-red-500 mt-2 opacity-75 hover:opacity-100 transition-opacity p-1.5 hover:bg-red-50 rounded-xl cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -133,12 +136,12 @@ export default function CartPanel({
           ))
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-[#FFF0F5] flex items-center justify-center text-[#F7477B] animate-pulse">
-              <ShoppingBag className="w-5 h-5" />
+            <div className="w-12 h-12 rounded-2xl bg-[#F2E7D8] border border-[#DFCEB8] flex items-center justify-center text-[#6F4E37] animate-pulse">
+              <Scissors className="w-5 h-5" />
             </div>
             <div className="max-w-[200px]">
-              <span className="font-bold text-[#C0365A] block text-xs">Keranjang Kosong</span>
-              <span className="text-[10px] text-gray-400 font-medium block mt-1 leading-relaxed">
+              <span className="font-bold text-[#141414] block text-xs">Keranjang Kosong</span>
+              <span className="text-[10px] text-[#7A6758] font-medium block mt-1 leading-relaxed">
                 Pilih layanan dari katalog di sebelah kiri untuk menambah ke keranjang.
               </span>
             </div>
@@ -147,15 +150,15 @@ export default function CartPanel({
       </div>
 
       {/* Pricing Summary */}
-      <div className="p-4 bg-[#FFF7FA] border-t border-[#FFE4EC] space-y-2 text-xs font-semibold">
+      <div className="p-4 bg-[#FAF5EE] border-t border-[#DFCEB8] space-y-2 text-xs font-semibold">
         <div className="flex justify-between items-center gap-2">
-          <span className="text-gray-400 font-normal truncate">Subtotal</span>
-          <span className="font-bold font-mono text-gray-700 whitespace-nowrap text-right flex-shrink-0">
+          <span className="text-[#7A6758] font-normal truncate">Subtotal</span>
+          <span className="font-bold font-mono text-[#141414] whitespace-nowrap text-right flex-shrink-0">
             Rp {subtotal.toLocaleString('id-ID')}
           </span>
         </div>
         {discountAmount > 0 && activeDiscount && (
-          <div className="flex justify-between items-center text-green-600 gap-2">
+          <div className="flex justify-between items-center text-emerald-700 gap-2">
             <span className="font-normal truncate">
               Diskon ({activeDiscount.nama})
             </span>
@@ -164,9 +167,9 @@ export default function CartPanel({
             </span>
           </div>
         )}
-        <div className="pt-2.5 border-t border-[#FFE4EC] flex justify-between items-center gap-2">
-          <span className="text-sm font-extrabold text-[#C0365A] truncate">Grand Total</span>
-          <span className="text-sm font-extrabold text-[#C0365A] font-mono whitespace-nowrap text-right flex-shrink-0">
+        <div className="pt-2.5 border-t border-[#DFCEB8] flex justify-between items-center gap-2">
+          <span className="text-sm font-extrabold text-[#141414] truncate">Grand Total</span>
+          <span className="text-sm font-extrabold text-[#6F4E37] font-mono whitespace-nowrap text-right flex-shrink-0">
             Rp {grandTotal.toLocaleString('id-ID')}
           </span>
         </div>
@@ -180,23 +183,22 @@ export default function CartPanel({
 
       {/* Offline Verification */}
       {requiresOfflineVerification && (
-        <div className="border-t border-[#F5E1E4] bg-white">
-          <div className="flex items-center gap-2 px-4 py-2 bg-[#FAF3F4] border-b border-[#F5E1E4]">
-            <CloudOff className="w-3.5 h-3.5 text-[#C85C5C] flex-shrink-0" />
-            <p className="text-[10px] font-bold text-[#C85C5C] leading-tight">
+        <div className="border-t border-[#DFCEB8] bg-[#FCF9F4]">
+          <div className="flex items-center gap-2 px-4 py-2 bg-red-50 border-b border-red-200">
+            <CloudOff className="w-3.5 h-3.5 text-red-600 flex-shrink-0" />
+            <p className="text-[10px] font-bold text-red-700 leading-tight">
               Mode Offline Aktif — Verifikasi pembayaran diperlukan.
             </p>
           </div>
 
-          {/* Verification Option Toggles */}
-          <div className="flex border-b border-[#F5E1E4] bg-[#FAF3F4]">
+          <div className="flex border-b border-[#DFCEB8] bg-[#FAF5EE]">
             <button
               type="button"
               onClick={() => setOfflineVerificationMode('sender')}
               className={`flex-1 py-2 text-[9px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
                 offlineVerificationMode === 'sender'
-                  ? 'border-[#C5A880] text-[#6B3A44] bg-white'
-                  : 'border-transparent text-zinc-500 hover:bg-white/40'
+                  ? 'border-[#6F4E37] text-[#141414] bg-[#FCF9F4]'
+                  : 'border-transparent text-[#7A6758] hover:bg-[#F2E7D8]'
               }`}
             >
               Opsi A: Nama Pengirim
@@ -206,8 +208,8 @@ export default function CartPanel({
               onClick={() => setOfflineVerificationMode('photo')}
               className={`flex-1 py-2 text-[9px] font-bold uppercase tracking-wider text-center border-b-2 transition-all cursor-pointer ${
                 offlineVerificationMode === 'photo'
-                  ? 'border-[#C5A880] text-[#6B3A44] bg-white'
-                  : 'border-transparent text-zinc-500 hover:bg-white/40'
+                  ? 'border-[#6F4E37] text-[#141414] bg-[#FCF9F4]'
+                  : 'border-transparent text-[#7A6758] hover:bg-[#F2E7D8]'
               }`}
             >
               Opsi B: Bukti Transfer
@@ -217,20 +219,20 @@ export default function CartPanel({
           <div className="p-4">
             {offlineVerificationMode === 'sender' ? (
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#6B3A44]">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#4A3323]">
                   Nama Pengirim Rekening
                 </label>
                 <input
                   type="text"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
-                  className={`w-full bg-[#FAF3F4] border rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#D98897] transition-all text-[#6B3A44] ${
-                    senderName.trim().length === 0 ? 'border-[#C85C5C]/50' : 'border-[#F5E1E4]'
+                  className={`w-full bg-[#FAF5EE] border rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#6F4E37] transition-all text-[#141414] placeholder:text-[#9C8B7A] ${
+                    senderName.trim().length === 0 ? 'border-red-400' : 'border-[#DFCEB8]'
                   }`}
-                  placeholder="Contoh: BCA Dian / Atas Nama Budi..."
+                  placeholder="Contoh: BCA Budi / Atas Nama Andi..."
                 />
                 {senderName.trim().length === 0 && (
-                  <p className="text-[10px] text-[#C85C5C] font-semibold flex items-center gap-1">
+                  <p className="text-[10px] text-red-600 font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5" /> Wajib diisi untuk verifikasi offline.
                   </p>
                 )}
@@ -239,39 +241,39 @@ export default function CartPanel({
               <div className="space-y-3">
                 <div
                   onClick={triggerFileSelect}
-                  className="border-2 border-dashed border-[#F5E1E4] rounded-xl p-4 text-center cursor-pointer hover:bg-[#FAF3F4]/50 transition-all flex flex-col items-center justify-center gap-1.5 h-24"
+                  className="border-2 border-dashed border-[#DFCEB8] rounded-xl p-4 text-center cursor-pointer hover:bg-[#F5EDE2] transition-all flex flex-col items-center justify-center gap-1.5 h-24"
                 >
                   {isCompressing ? (
                     <div className="space-y-1 text-center animate-pulse">
-                      <span className="text-[10px] font-bold text-[#6B3A44]">OPTIMIZING IMAGE...</span>
+                      <span className="text-[10px] font-bold text-[#4A3323]">OPTIMIZING IMAGE...</span>
                     </div>
                   ) : compressedImageMeta ? (
                     <div className="flex items-center gap-2 text-left w-full">
-                      <div className="w-10 h-10 rounded border border-[#F5E1E4] bg-slate-100 flex-shrink-0 overflow-hidden">
+                      <div className="w-10 h-10 rounded border border-[#DFCEB8] bg-[#F2E7D8] flex-shrink-0 overflow-hidden">
                         <img src={compressedImageMeta.base64} alt="Compressed preview" className="object-cover w-full h-full" referrerPolicy="no-referrer" />
                       </div>
                       <div className="flex-1 min-w-0 text-[10px]">
-                        <span className="font-bold text-[#6B3A44] truncate block">receipt_800x600.jpg</span>
-                        <div className="flex gap-2 text-[9px] text-zinc-400 mt-0.5">
+                        <span className="font-bold text-[#141414] truncate block">receipt_800x600.jpg</span>
+                        <div className="flex gap-2 text-[9px] text-[#7A6758] mt-0.5">
                           <span className="line-through">{(compressedImageMeta.originalSizeKB / 1024).toFixed(1)}MB</span>
-                          <span className="text-[#4F8A6B] font-bold">{compressedImageMeta.sizeKB}KB</span>
+                          <span className="text-emerald-700 font-bold">{compressedImageMeta.sizeKB}KB</span>
                         </div>
                       </div>
-                      <div className="bg-[#FAF3F4] text-[#4F8A6B] border border-[#F5E1E4] px-2 py-0.5 rounded text-[8px] font-bold">
+                      <div className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded text-[8px] font-bold">
                         &lt;150KB
                       </div>
                     </div>
                   ) : (
                     <>
-                      <Camera className="w-5 h-5 text-[#D98897]" />
-                      <span className="text-xs font-semibold text-[#6B3A44]">Ambil / Unggah Foto Struk</span>
-                      <span className="text-[9px] text-zinc-400">Max 800x600px, Auto-kompresi</span>
+                      <Camera className="w-5 h-5 text-[#6F4E37]" />
+                      <span className="text-xs font-semibold text-[#141414]">Ambil / Unggah Foto Struk</span>
+                      <span className="text-[9px] text-[#7A6758]">Max 800x600px, Auto-kompresi</span>
                     </>
                   )}
                 </div>
 
                 {!compressedImageMeta && !isCompressing && (
-                  <p className="text-[10px] text-[#C85C5C] font-semibold flex items-center gap-1">
+                  <p className="text-[10px] text-red-600 font-semibold flex items-center gap-1">
                     <AlertCircle className="w-3.5 h-3.5" /> Foto bukti transfer wajib diunggah.
                   </p>
                 )}
@@ -283,36 +285,49 @@ export default function CartPanel({
 
       {/* Cash Offline Notice */}
       {!isOnline && paymentMethod === 'Cash' && (
-        <div className="border-t border-[#F5E1E4] px-4 py-2.5 bg-emerald-50/50 flex items-center gap-2">
-          <CheckCircle className="w-3.5 h-3.5 text-[#4F8A6B] flex-shrink-0" />
-          <p className="text-[10px] font-semibold text-[#4F8A6B]">
+        <div className="border-t border-[#DFCEB8] px-4 py-2.5 bg-emerald-50 flex items-center gap-2">
+          <CheckCircle className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+          <p className="text-[10px] font-semibold text-emerald-800">
             Tunai (Cash) offline tidak membutuhkan verifikasi. Transaksi disimpan ke antrean lokal.
           </p>
         </div>
       )}
 
       {/* Checkout Execution Button */}
-      <div className="p-4 pt-3 bg-white">
+      <div className="p-4 pt-3 bg-[#FCF9F4]">
         <button
+          type="button"
           onClick={handleCheckout}
           disabled={isCheckoutDisabled}
+          aria-busy={isCheckingOut}
           id="checkout-btn"
-          className={`w-full py-3.5 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 cursor-pointer ${
-            isCheckoutDisabled
-              ? 'bg-gray-100 text-gray-300 border border-gray-200 cursor-not-allowed opacity-50 shadow-none'
-              : 'bg-[#F7477B] text-white hover:bg-[#C0365A] shadow-[0_4px_20px_rgba(247,71,123,0.35)] hover:shadow-[0_6px_28px_rgba(247,71,123,0.45)] hover:-translate-y-0.5 active:translate-y-0'
+          className={`w-full py-3.5 rounded-full font-bold uppercase tracking-wider text-xs transition-all flex items-center justify-center gap-2 ${
+            isCheckingOut
+              ? 'bg-[#583C29] text-[#FCF9F4] cursor-wait opacity-90 shadow-none'
+              : isCheckoutDisabled
+                ? 'bg-[#EDE3D5] text-[#A89684] border border-[#DFCEB8] cursor-not-allowed opacity-70 shadow-none'
+                : 'bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] shadow-[0_4px_18px_rgba(111,78,55,0.30)] hover:shadow-[0_6px_24px_rgba(111,78,55,0.40)] hover:-translate-y-0.5 active:translate-y-0 cursor-pointer'
           }`}
         >
-          <FileText className="w-4 h-4 flex-shrink-0" />
-          Checkout &amp; Print Struk
+          {isCheckingOut ? (
+            <>
+              <Loader2 className="w-4 h-4 flex-shrink-0 animate-spin" />
+              Memproses Transaksi...
+            </>
+          ) : (
+            <>
+              <FileText className="w-4 h-4 flex-shrink-0" />
+              Checkout &amp; Print Struk
+            </>
+          )}
         </button>
         {hasPendingClose ? (
-          <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
-            <AlertCircle className="w-3.5 h-3.5 text-[#C85C5C]" />
+          <p className="text-center text-[10px] text-red-600 font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
+            <AlertCircle className="w-3.5 h-3.5 text-red-600" />
             Shift closed pending offline flush.
           </p>
-        ) : isCheckoutDisabled && cart.length > 0 ? (
-          <p className="text-center text-[10px] text-[#C85C5C] font-bold uppercase tracking-wide mt-2">
+        ) : !isCheckingOut && isCheckoutDisabled && cart.length > 0 && !isOnline ? (
+          <p className="text-center text-[10px] text-red-600 font-bold uppercase tracking-wide mt-2">
             Isi verifikasi pembayaran offline.
           </p>
         ) : null}

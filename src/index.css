@@ -1,45 +1,61 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  
+  --font-display: "Playfair Display", Georgia, serif;
+
   /* ═══════════════════════════════════════════════
-     HOT PINK VIBRANT PALETTE — Referensi Kasir v2
+     CLASSIC-MODERN BARBERSHOP PALETTE (LIGHT CREAM)
+     Background: #F2E7D8 / #E8D8C3 (Warm Cream)
+     Surface   : #FCF9F4 (Ivory Cream Card)
+     Aksen CTA : #6F4E37 (Espresso Brown)
+     Sidebar   : #141414 (Matte Black)
      ═══════════════════════════════════════════════ */
-  
+
   /* Core Brand */
-  --color-background: #FAFAFA;
-  --color-surface: #FFFFFF;
-  --color-primary: #C0365A;          /* deep rose — text/icon primary */
-  --color-secondary: #F7477B;        /* hot pink vivid — CTA, active state */
-  --color-accent: #F9A8BF;           /* soft pink — subtle highlights */
-  
+  --color-background: #F2E7D8;
+  --color-surface: #FCF9F4;
+  --color-primary: #6F4E37;
+  --color-secondary: #583C29;
+  --color-accent: #E8D8C3;
+
   /* Semantic */
   --color-success: #16A34A;
   --color-warning: #D97706;
   --color-danger: #DC2626;
   --color-info: #0EA5E9;
-  
+
   /* Surface system */
-  --color-border: #FFE4EC;
-  --color-on-background: #1A0A10;
-  --color-surface-dim: #FFF0F5;
-  --color-surface-hover: #FFF7FA;
+  --color-border: #DFCEB8;
+  --color-on-background: #141414;
+  --color-on-surface: #141414;
+  --color-on-surface-variant: #5C4B3E;
+  --color-outline: #7A6758;
+  --color-outline-variant: #DFCEB8;
+  --color-surface-dim: #E8D8C3;
+  --color-surface-hover: #F5EDE2;
+  --color-surface-container: #F5EDE2;
+  --color-surface-container-low: #FAF5EE;
+  --color-surface-container-high: #E8D8C3;
+  --color-primary-container: #6F4E37;
+  --color-on-primary-container: #FCF9F4;
+  --color-secondary-container: #EDE0CE;
+  --color-error-container: #FEE2E2;
   --color-error: #DC2626;
-  --color-tertiary: #F9A8BF;
+  --color-tertiary: #E8D8C3;
 
   /* Sidebar specific */
-  --color-sidebar-bg: #FFFFFF;
-  --color-sidebar-active-bg: #FFF0F5;
-  --color-sidebar-active-text: #C0365A;
-  --color-sidebar-inactive-text: #6B7280;
-  
-  /* Shadows — pink-tinted */
-  --shadow-premium-sm: 0 2px 8px rgba(247, 71, 123, 0.06);
-  --shadow-premium-md: 0 8px 24px rgba(247, 71, 123, 0.10), 0 2px 6px rgba(247, 71, 123, 0.06);
-  --shadow-premium-lg: 0 16px 48px rgba(247, 71, 123, 0.14), 0 4px 12px rgba(247, 71, 123, 0.08);
-  --shadow-premium-pink: 0 4px 20px rgba(247, 71, 123, 0.30);
+  --color-sidebar-bg: #141414;
+  --color-sidebar-active-bg: #6F4E37;
+  --color-sidebar-active-text: #E8D8C3;
+  --color-sidebar-inactive-text: #B8A898;
+
+  /* Shadows — warm soft espresso-tinted */
+  --shadow-premium-sm: 0 2px 8px rgba(20, 20, 20, 0.06);
+  --shadow-premium-md: 0 8px 24px rgba(111, 78, 55, 0.10), 0 2px 6px rgba(20, 20, 20, 0.05);
+  --shadow-premium-lg: 0 16px 48px rgba(20, 20, 20, 0.16), 0 4px 12px rgba(111, 78, 55, 0.10);
+  --shadow-premium-pink: 0 4px 20px rgba(111, 78, 55, 0.25);
 }
 
 /* Custom Scrollbar */
@@ -51,28 +67,28 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #F9A8BF;
+  background: #CBB69D;
   border-radius: 10px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #F7477B;
+  background: #6F4E37;
 }
 
 .shadow-plum {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 4px 12px rgba(111, 78, 55, 0.10);
 }
 
 .shadow-wellness {
-  box-shadow: 0 4px 12px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 4px 12px rgba(111, 78, 55, 0.10);
 }
 
 /* =========================================================================
-   BUTTON UTILITIES — Hot Pink Design System v2
+   BUTTON UTILITIES — Barbershop Design System
    ========================================================================= */
 
 .btn-primary {
-  background-color: #F7477B;
-  color: #FFFFFF;
+  background-color: #6F4E37;
+  color: #FCF9F4;
   font-weight: 700;
   border-radius: 9999px;
   padding: 0.625rem 1.5rem;
@@ -80,7 +96,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(247, 71, 123, 0.30);
+  box-shadow: 0 4px 14px rgba(111, 78, 55, 0.25);
   cursor: pointer;
   border: none;
   display: inline-flex;
@@ -89,14 +105,14 @@
 }
 
 .btn-primary:hover {
-  background-color: #C0365A;
-  box-shadow: 0 6px 20px rgba(247, 71, 123, 0.40);
+  background-color: #583C29;
+  box-shadow: 0 6px 20px rgba(111, 78, 55, 0.35);
   transform: translateY(-1px);
 }
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.25);
+  box-shadow: 0 2px 8px rgba(111, 78, 55, 0.20);
 }
 
 .btn-primary:disabled {
@@ -107,13 +123,13 @@
 }
 
 .btn-secondary {
-  background-color: #FFF0F5;
-  color: #C0365A;
+  background-color: #F5EDE2;
+  color: #4A3323;
   font-weight: 600;
   border-radius: 9999px;
   padding: 0.5rem 1.25rem;
   font-size: 0.75rem;
-  border: 1px solid #FFE4EC;
+  border: 1px solid #DFCEB8;
   transition: all 0.2s ease;
   cursor: pointer;
   display: inline-flex;
@@ -122,8 +138,8 @@
 }
 
 .btn-secondary:hover {
-  background-color: #FFE4EC;
-  border-color: #F9A8BF;
+  background-color: #E8D8C3;
+  border-color: #6F4E37;
 }
 
 /* =========================================================================
@@ -131,50 +147,63 @@
    ========================================================================= */
 
 .card-premium {
-  background: #FFFFFF;
+  background: #FCF9F4;
   border-radius: 1rem;
-  border: 1px solid #FFE4EC;
-  box-shadow: 0 2px 8px rgba(247, 71, 123, 0.06);
+  border: 1px solid #DFCEB8;
+  box-shadow: 0 2px 8px rgba(20, 20, 20, 0.05);
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .card-premium:hover {
-  box-shadow: 0 8px 24px rgba(247, 71, 123, 0.10);
+  box-shadow: 0 8px 24px rgba(111, 78, 55, 0.12);
   transform: translateY(-1px);
 }
 
 /* Input focus ring */
 .input-focus:focus {
   outline: none;
-  border-color: #F7477B;
-  box-shadow: 0 0 0 3px rgba(247, 71, 123, 0.12);
+  border-color: #6F4E37;
+  box-shadow: 0 0 0 3px rgba(111, 78, 55, 0.15);
 }
 
 /* =========================================================================
-   THERMAL PRINTING OPTIMIZATION (Audit 2.11)
-   Membatasi lebar kertas 58mm dan menyembunyikan UI yang tidak relevan
+   THERMAL PRINTING OPTIMIZATION (58mm & 80mm)
+   Mendukung pilihan lebar kertas 58mm / 80mm dan menyembunyikan UI non-struk
    ========================================================================= */
 @media print {
   body * {
     visibility: hidden;
   }
-  #thermal-receipt-target, #thermal-receipt-target * {
+  #thermal-receipt-area,
+  #thermal-receipt-area *,
+  #thermal-receipt-target,
+  #thermal-receipt-target * {
     visibility: visible;
   }
+  #thermal-receipt-area,
   #thermal-receipt-target {
-    position: absolute;
+    position: fixed;
     left: 0;
     top: 0;
-    width: 58mm; /* Optimasi ukuran kertas thermal standar salon */
-    max-width: 58mm;
-    padding: 0;
-    margin: 0;
-    font-family: 'Courier New', Courier, monospace; /* Memastikan font rata kanan-kiri presisi */
-    font-size: 12px;
+    width: 58mm !important;
+    max-width: 58mm !important;
+    padding: 2mm !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    font-family: 'Courier New', Courier, monospace;
+  }
+  #thermal-receipt-area[data-paper-size="80mm"],
+  #thermal-receipt-target[data-paper-size="80mm"] {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    padding: 3mm !important;
   }
   @page {
     size: auto;
-    margin: 0mm; /* Menghilangkan header/footer default browser seperti tanggal & URL */
+    margin: 0mm;
   }
   .no-print {
     display: none !important;

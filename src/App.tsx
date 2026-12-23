@@ -193,7 +193,7 @@ export default function App() {
 
   const [notificationsCount, setNotificationsCount] = useState(1);
   const [notifications, setNotifications] = useState<string[]>([
-    'Selamat datang kembali di AuraDesk - Dashboard Siap Digunakan.'
+    'Selamat datang kembali di BarberDesk — Dashboard Barbershop Siap Digunakan.'
   ]);
 
   // Network connection state reading from native browser API
@@ -405,7 +405,7 @@ export default function App() {
               patientName: customerData?.nama_lengkap || 'Walk-In Guest',
               startTime,
               endTime,
-              label: serviceData?.nama_layanan || 'Salon Treatment',
+              label: serviceData?.nama_layanan || 'Layanan Barbershop',
               status: a.status || 'Scheduled'
             };
           });
@@ -1183,7 +1183,7 @@ export default function App() {
       await safeAddToQueue({ type: 'CREATE_THERAPIST', payload });
       await loadQueueCounts();
 
-      setNotifications(prev => [`Terapis baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
+      setNotifications(prev => [`Kapster baru "${therapist.nama}" didaftarkan secara lokal.`, ...prev]);
       setNotificationsCount(n => n + 1);
 
       if (isOnline) {
@@ -1214,7 +1214,7 @@ export default function App() {
       await safeAddToQueue({ type: 'UPDATE_THERAPIST', payload: { id, ...updates } });
       await loadQueueCounts();
 
-      setNotifications(prev => [`Data terapis "${updated.nama}" diperbarui secara lokal.`, ...prev]);
+      setNotifications(prev => [`Data kapster "${updated.nama}" diperbarui secara lokal.`, ...prev]);
       setNotificationsCount(n => n + 1);
 
       if (isOnline) {
@@ -1270,15 +1270,15 @@ export default function App() {
       case 'pos': return 'POS Terminal';
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
-      case 'appointments': return 'Board Jadwal - Appointments';
-      case 'users': return 'User Management';
+      case 'appointments': return 'Board Jadwal Kapster';
+      case 'users': return 'Manajemen Staf & Kapster';
       case 'settings': return 'System Settings';
-      default: return 'Fenina Salon';
+      default: return "Gentlemen's Barbershop";
     }
   };
 
   if (isCheckingAuth) {
-    return <div className="min-h-screen flex items-center justify-center bg-background text-primary font-bold">Verifikasi Sesi Login...</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-[#F2E7D8] text-[#141414] font-bold">Verifikasi Sesi Login...</div>;
   }
 
   if (!isLoggedIn) {
@@ -1310,10 +1310,10 @@ export default function App() {
       />
 
       {/* Main Content Workspace viewport */}
-      <main className={`${isMobile ? 'ml-0 pb-20' : 'ml-[260px]'} flex-1 flex flex-col h-screen bg-[#FAF6F6] relative z-0`}>
+      <main className={`${isMobile ? 'ml-0 pb-20' : 'ml-[260px]'} flex-1 flex flex-col h-screen bg-[#F2E7D8] relative z-0`}>
         
         {hardFailure && (
-          <div className="bg-rose-700 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
+          <div className="bg-red-800 text-[#E8D8C3] font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-4 h-4 text-white flex-shrink-0 animate-bounce" />
               <span>
@@ -1322,7 +1322,7 @@ export default function App() {
             </div>
             <button
               onClick={() => setHardFailure(null)}
-              className="bg-white text-rose-800 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
+              className="bg-[#141414] text-[#E8D8C3] px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-[#241F1B] uppercase tracking-widest cursor-pointer"
             >
               Dismiss
             </button>
@@ -1330,7 +1330,7 @@ export default function App() {
         )}
 
         {softAlert && (
-          <div className="bg-amber-600 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
+          <div className="bg-amber-700 text-[#E8D8C3] font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-4 h-4 text-white flex-shrink-0" />
               <span>
@@ -1339,7 +1339,7 @@ export default function App() {
             </div>
             <button
               onClick={() => setSoftAlert(null)}
-              className="bg-white text-amber-800 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-amber-50 uppercase tracking-widest cursor-pointer"
+              className="bg-[#141414] text-[#E8D8C3] px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-[#241F1B] uppercase tracking-widest cursor-pointer"
             >
               Dismiss
             </button>
@@ -1347,7 +1347,7 @@ export default function App() {
         )}
 
         {syncEngineState?.frozen && (
-          <div className="bg-rose-900 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
+          <div className="bg-red-950 text-[#E8D8C3] font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none z-20">
             <div className="flex items-center gap-3">
               <Lock className="w-4 h-4 text-white flex-shrink-0" />
               <span>
@@ -1365,7 +1365,7 @@ export default function App() {
                     alert(err.message);
                   }
                 }}
-                className="bg-white text-rose-955 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-rose-50 uppercase tracking-widest cursor-pointer"
+                className="bg-[#E8D8C3] text-[#141414] px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-white uppercase tracking-widest cursor-pointer"
               >
                 Resume Engine
               </button>
@@ -1376,67 +1376,65 @@ export default function App() {
         )}
 
         {quarantinedCount > 0 && (
-          <div className="bg-red-600 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none anim-pulse z-20">
+          <div className="bg-red-700 text-white font-semibold text-xs px-10 py-3 flex items-center justify-between shadow-md select-none anim-pulse z-20">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-4 h-4 text-white flex-shrink-0 animate-bounce" />
               <span>⚠ PERINGATAN: Terdapat {quarantinedCount} transaksi terisolasi (Quarantine) yang gagal disinkronkan ke server. Hubungi Tim IT segera!</span>
             </div>
             <button
               onClick={() => setCurrentTab('settings')}
-              className="bg-white text-red-700 px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-red-50 uppercase tracking-widest cursor-pointer"
+              className="bg-[#141414] text-[#E8D8C3] px-3 py-1 rounded text-[10px] font-bold shadow hover:bg-[#241F1B] uppercase tracking-widest cursor-pointer"
             >
               Buka Pengaturan IT
             </button>
           </div>
         )}
 
-        {/* Unified Elegant TopNavBar Header */}
-        <header className="bg-white border-b border-[#F2C6CE] flex justify-between items-center px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-sm">
+        {/* Unified Elegant TopNavBar Header — Clean Cream Surface with Brown Accent */}
+        <header className="bg-[#FCF9F4] border-b border-[#DFCEB8] flex justify-between items-center px-10 h-16 w-full flex-shrink-0 z-10 transition-all shadow-xs">
           <div className="flex items-center gap-4">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#D98897] select-none font-mono">AuraDesk</span>
-            <div className="h-4 w-[1px] bg-[#F2C6CE]" />
-            <span className="text-xs font-semibold text-outline uppercase tracking-wider font-mono">Console View</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-[#6F4E37] select-none font-mono">BarberDesk</span>
+            <div className="h-4 w-[1px] bg-[#DFCEB8]" />
+            <span className="text-xs font-semibold text-[#6E5A4B] uppercase tracking-wider font-mono">Console View</span>
           </div>
 
           <div className="flex items-center gap-4">
             
-            {/* Interactive Network status Simulation tool removed */}
-
             {/* Dynamic Status Display alert */}
             {isOnline ? (
-              <div className="bg-green-50 text-green-700 font-bold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-green-200 select-none anim-fade-in font-mono">
+              <div className="bg-emerald-50 text-emerald-700 font-bold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 border border-emerald-200 select-none anim-fade-in font-mono">
                 <CheckCircle className="w-3.5 h-3.5" />
                 <span>Supabase Connected</span>
               </div>
             ) : (
-              <div className="bg-error-container text-[#6B3A44] font-semibold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-error/10 select-none anim-pulse font-mono">
-                <CloudOff className="w-3.5 h-3.5 text-error" />
+              <div className="bg-amber-50 text-amber-800 font-semibold text-[11px] px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm border border-amber-200 select-none anim-pulse font-mono">
+                <CloudOff className="w-3.5 h-3.5 text-amber-600" />
                 <span>{pendingSyncCount} Antrean Offline (IndexedDB)</span>
               </div>
             )}
 
-            {/* User Session Badge — menampilkan nama & role dari Supabase Auth JWT */}
-            <div className="flex items-center gap-2 bg-surface-container px-3 py-1.5 rounded-lg border border-[#F2C6CE]/60">
-              <User className="w-3.5 h-3.5 text-primary flex-shrink-0" />
+            {/* User Session Badge */}
+            <div className="flex items-center gap-2 bg-[#FAF5EE] px-3 py-1.5 rounded-lg border border-[#DFCEB8]">
+              <User className="w-3.5 h-3.5 text-[#6F4E37] flex-shrink-0" />
               <div className="flex flex-col leading-none">
-                <span className="text-[11px] font-bold text-[#6B3A44] truncate max-w-[120px]">
+                <span className="text-[11px] font-bold text-[#141414] truncate max-w-[120px]">
                   {currentUser.nama_lengkap || currentUser.email}
                 </span>
-                <span className="text-xs font-semibold text-outline font-mono uppercase tracking-wider">
+                <span className="text-xs font-semibold text-[#6E5A4B] font-mono uppercase tracking-wider">
                   {currentUser.role}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 border-l border-outline-variant/60 pl-4">
+            <div className="flex items-center gap-1.5 border-l border-[#DFCEB8] pl-4">
               <button 
                 onClick={() => setNotificationsCount(0)}
-                className="text-on-surface-variant hover:text-primary transition-colors hover:bg-surface-container-high p-2 rounded-full relative cursor-pointer"
+                className="text-[#4A3323] hover:text-[#6F4E37] transition-colors hover:bg-[#F5EDE2] p-2 rounded-full relative cursor-pointer"
                 title="Notifications Log"
               >
                 <Bell className="w-4 h-4" />
                 {notificationsCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary rounded-full" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#6F4E37] rounded-full" />
                 )}
               </button>
             </div>
@@ -1448,18 +1446,18 @@ export default function App() {
           
           {/* Notifications Panel overlay when new messages arrive */}
           {notificationsCount > 0 && (
-            <div className="mb-6 bg-white border-l-4 border-primary rounded-r-xl p-4 shadow-sm anim-fade-in space-y-1">
+            <div className="mb-6 bg-[#FCF9F4] border border-[#DFCEB8] border-l-4 border-l-[#6F4E37] rounded-r-xl p-4 shadow-sm anim-fade-in space-y-1">
               <div className="flex justify-between items-center pb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary flex items-center gap-1">
-                  <Bell className="w-3.5 h-3.5" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[#4A3323] flex items-center gap-1">
+                  <Bell className="w-3.5 h-3.5 text-[#6F4E37]" />
                   Notifikasi Sistem Terkini
                 </span>
-                <button onClick={() => setNotificationsCount(0)} className="text-[10px] text-outline hover:underline font-bold">
+                <button onClick={() => setNotificationsCount(0)} className="text-[10px] text-[#6E5A4B] hover:text-[#141414] hover:underline font-bold cursor-pointer">
                   Sembunyikan
                 </button>
               </div>
               {notifications.slice(0, 2).map((notif, index) => (
-                <p key={index} className="text-sm font-normal text-on-surface-variant">{notif}</p>
+                <p key={index} className="text-sm font-normal text-[#4A3B31]">{notif}</p>
               ))}
             </div>
           )}
@@ -1490,14 +1488,14 @@ export default function App() {
                 />
               </Suspense>
             ) : (
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <Lock className="w-12 h-12 text-[#D98897] mx-auto" />
-                <h3 className="text-base font-semibold text-[#6B3A44]">Akses Dashboard Dibatasi</h3>
-                <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
-                  Sesuai kebijakan keamanan Row-Level Security (RLS) di database Supabase cloud, staf berstatus <strong className="font-semibold">Terapis</strong> tidak diizinkan membaca data finansial atau analitik transaksi bulanan.
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <Lock className="w-12 h-12 text-[#6F4E37] mx-auto" />
+                <h3 className="text-base font-semibold text-[#141414]">Akses Dashboard Dibatasi</h3>
+                <p className="text-sm text-[#6E5A4B] leading-relaxed font-normal">
+                  Sesuai kebijakan keamanan Row-Level Security (RLS) di database Supabase cloud, staf berstatus <strong className="font-semibold text-[#141414]">Kapster</strong> tidak diizinkan membaca data finansial atau analitik transaksi bulanan.
                 </p>
-                <p className="text-xs text-primary font-mono bg-secondary-container py-1.5 px-3 rounded-lg inline-block">
-                  POLICY "get_current_user_role() = 'Owner/Manager'"
+                <p className="text-xs text-[#6F4E37] font-mono bg-[#F5EDE2] border border-[#DFCEB8] py-1.5 px-3 rounded-lg inline-block">
+                  POLICY &quot;get_current_user_role() = &apos;Owner/Manager&apos;&quot;
                 </p>
               </div>
             )
@@ -1519,15 +1517,15 @@ export default function App() {
                 offlineQueue={offlineQueue}
               />
             ) : (
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <Lock className="w-12 h-12 text-[#D98897] mx-auto" />
-                <h3 className="text-base font-semibold text-[#6B3A44]">Terminal Kasir (POS) Terkunci</h3>
-                <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
-                  Hanya staf dengan peran <strong className="font-semibold">Owner/Manager</strong> atau <strong className="font-semibold">Kasir/Front Desk</strong> yang diijinkan untuk mengoperasikan kasir dan memisahkan transaksi.
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <Lock className="w-12 h-12 text-[#6F4E37] mx-auto" />
+                <h3 className="text-base font-semibold text-[#141414]">Terminal Kasir (POS) Terkunci</h3>
+                <p className="text-sm text-[#6E5A4B] leading-relaxed font-normal">
+                  Hanya staf dengan peran <strong className="font-semibold text-[#141414]">Owner/Manager</strong> atau <strong className="font-semibold text-[#141414]">Kasir/Front Desk</strong> yang diijinkan untuk mengoperasikan kasir dan memisahkan transaksi.
                 </p>
-                <div className="border border-outline-variant rounded-lg p-3 bg-surface-container text-left text-xs space-y-1">
-                  <span className="font-semibold text-on-surface">Tips untuk Penguji (QA):</span>
-                  <p className="font-normal text-on-surface-variant">Silakan ubah pilihan <strong className="font-semibold">"Role: Terapis"</strong> di header atas menjadi <strong className="font-semibold">"Kasir/Front Desk"</strong> untuk membuka akses terminal ini.</p>
+                <div className="border border-[#DFCEB8] rounded-lg p-3 bg-[#FAF5EE] text-left text-xs space-y-1">
+                  <span className="font-semibold text-[#4A3323]">Tips untuk Penguji (QA):</span>
+                  <p className="font-normal text-[#6E5A4B]">Silakan login dengan peran <strong className="font-semibold text-[#141414]">&quot;Kasir/Front Desk&quot;</strong> atau <strong className="font-semibold text-[#141414]">&quot;Owner/Manager&quot;</strong> untuk membuka akses terminal ini.</p>
                 </div>
               </div>
             )
@@ -1547,9 +1545,9 @@ export default function App() {
  
           {currentTab === 'catalog' && (
             <Suspense fallback={
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-on-surface-variant font-semibold">Memuat Layanan...</p>
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <div className="w-8 h-8 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-[#6E5A4B] font-semibold">Memuat Layanan...</p>
               </div>
             }>
               <ServiceCatalogView 
@@ -1563,9 +1561,9 @@ export default function App() {
  
           {currentTab === 'appointments' && (
             <Suspense fallback={
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                <p className="text-xs text-on-surface-variant font-semibold">Memuat Jadwal Booking...</p>
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <div className="w-8 h-8 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-[#6E5A4B] font-semibold">Memuat Jadwal Booking...</p>
               </div>
             }>
               <AppointmentsView 
@@ -1584,9 +1582,9 @@ export default function App() {
           {currentTab === 'users' && (
             userRole === 'Owner/Manager' ? (
               <Suspense fallback={
-                <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                  <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Manajemen Staf...</p>
+                <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                  <div className="w-8 h-8 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-[#6E5A4B] font-semibold">Memuat Manajemen Staf...</p>
                 </div>
               }>
                 <UserManagementView 
@@ -1597,11 +1595,11 @@ export default function App() {
                 />
               </Suspense>
             ) : (
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-md">
-                <Lock className="w-12 h-12 text-[#D98897] mx-auto" />
-                <h3 className="text-base font-semibold text-[#6B3A44]">Akses Dibatasi</h3>
-                <p className="text-sm text-on-surface-variant leading-relaxed font-normal">
-                  Hanya pengguna dengan peran <strong className="font-semibold">Owner/Manager</strong> yang diizinkan untuk mengelola akun staff.
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <Lock className="w-12 h-12 text-[#6F4E37] mx-auto" />
+                <h3 className="text-base font-semibold text-[#141414]">Akses Dibatasi</h3>
+                <p className="text-sm text-[#6E5A4B] leading-relaxed font-normal">
+                  Hanya pengguna dengan peran <strong className="font-semibold text-[#141414]">Owner/Manager</strong> yang diizinkan untuk mengelola akun staff.
                 </p>
               </div>
             )
@@ -1609,40 +1607,40 @@ export default function App() {
 
           {currentTab === 'settings' && (
             <div className="space-y-6 max-w-3xl anim-fade-in" id="settings-tab">
-              <div className="border-b border-outline-variant pb-4">
-                <h2 className="text-xl font-bold text-[#6B3A44] font-display flex items-center gap-2">
-                  <Sliders className="w-5 h-5 text-primary" />
+              <div className="border-b border-[#DFCEB8] pb-4">
+                <h2 className="text-xl font-bold text-[#141414] font-display flex items-center gap-2">
+                  <Sliders className="w-5 h-5 text-[#6F4E37]" />
                   System Settings
                 </h2>
-                <p className="text-xs font-medium text-[#857375] mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
+                <p className="text-xs font-medium text-[#6E5A4B] mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
               </div>
 
               {/* Network, Role and General System state card */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                <div className="bg-white border border-[#F2C6CE] rounded-xl p-6 shadow-sm space-y-4">
-                  <h3 className="text-sm font-semibold text-[#6B3A44]">Status Sinkronisasi Lokal</h3>
+                <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-6 shadow-sm space-y-4">
+                  <h3 className="text-sm font-semibold text-[#141414]">Status Sinkronisasi Lokal</h3>
                   
-                  <div className="flex justify-between items-center p-3 bg-surface-container rounded-lg border border-outline-variant/50">
-                    <span className="text-xs font-semibold">Status Jaringan:</span>
-                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${isOnline ? 'bg-green-100 text-green-700' : 'bg-rose-100 text-rose-700'}`}>
+                  <div className="flex justify-between items-center p-3 bg-[#FAF5EE] rounded-lg border border-[#DFCEB8]">
+                    <span className="text-xs font-semibold text-[#6E5A4B]">Status Jaringan:</span>
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
                       {isOnline ? 'ONLINE (Direct)' : 'OFFLINE (Queued)'}
                     </span>
                   </div>
 
-                  <div className="flex justify-between items-center p-3 bg-surface-container rounded-lg border border-outline-variant/50">
-                    <span className="text-xs font-semibold">Antrean Mutasi Terenkripsi:</span>
-                    <span className="text-xs font-bold text-[#6B3A44]">{pendingSyncCount} Record</span>
+                  <div className="flex justify-between items-center p-3 bg-[#FAF5EE] rounded-lg border border-[#DFCEB8]">
+                    <span className="text-xs font-semibold text-[#6E5A4B]">Antrean Mutasi Terenkripsi:</span>
+                    <span className="text-xs font-bold text-[#141414]">{pendingSyncCount} Record</span>
                   </div>
 
-                  <div className="flex justify-between items-center p-3 bg-surface-container rounded-lg border border-outline-variant/50">
+                  <div className="flex justify-between items-center p-3 bg-[#FAF5EE] rounded-lg border border-[#DFCEB8]">
 
                   </div>
 
                   {!isOnline && (
                     <button 
                       onClick={() => setIsOnline(true)}
-                      className="w-full bg-primary-container text-on-primary-container py-2.5 rounded-lg text-xs font-bold hover:bg-opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full bg-[#6F4E37] text-[#FCF9F4] py-2.5 rounded-lg text-xs font-bold hover:bg-[#583C29] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Paksa Hubungkan ke Supabase (FIFO Sync)
@@ -1650,20 +1648,20 @@ export default function App() {
                   )}
                 </div>
 
-                <div className="bg-white border border-[#F2C6CE] rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+                <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-[#6B3A44]">Kategori Keanggotaan (Loyalty Tiers)</h3>
-                    <p className="text-sm text-on-surface-variant leading-relaxed mt-2 font-normal">
-                      Otomatisasi dijalankan di server Supabase via database trigger dari tabel <code>transactions</code> ketika berstatus **'Done'**:
+                    <h3 className="text-sm font-semibold text-[#141414]">Kategori Keanggotaan (Loyalty Tiers)</h3>
+                    <p className="text-sm text-[#6E5A4B] leading-relaxed mt-2 font-normal">
+                      Otomatisasi dijalankan di server Supabase via database trigger dari tabel <code>transactions</code> ketika berstatus **&apos;Done&apos;**:
                     </p>
-                    <ul className="text-sm mt-3 space-y-2 list-disc list-inside font-normal text-on-surface-variant">
-                      <li><strong className="font-semibold text-[#6B3A44]">Silver:</strong> Default tanpa minimal kriteria</li>
-                      <li><strong className="font-semibold text-[#D98897]">Gold:</strong> Belanja &gt; Rp 2.000.000 ATAU &gt; 10 kunjungan</li>
-                      <li><strong className="font-semibold text-zinc-900">Platinum:</strong> Belanja &gt; Rp 5.000.000 ATAU &gt; 25 kunjungan</li>
+                    <ul className="text-sm mt-3 space-y-2 list-disc list-inside font-normal text-[#6E5A4B]">
+                      <li><strong className="font-semibold text-[#141414]">Silver:</strong> Default tanpa minimal kriteria</li>
+                      <li><strong className="font-semibold text-amber-700">Gold:</strong> Belanja &gt; Rp 2.000.000 ATAU &gt; 10 kunjungan</li>
+                      <li><strong className="font-semibold text-[#6F4E37]">Platinum:</strong> Belanja &gt; Rp 5.000.000 ATAU &gt; 25 kunjungan</li>
                     </ul>
                   </div>
 
-                  <div className="bg-zinc-900 text-stone-200 text-xs font-mono p-2 rounded-lg leading-relaxed mt-2 max-h-24 overflow-y-auto">
+                  <div className="bg-[#141414] text-[#E8D8C3] border border-[#3A2E26] text-xs font-mono p-2 rounded-lg leading-relaxed mt-2 max-h-24 overflow-y-auto">
                     -- Supabase Trigger code in triggers.sql<br />
                     CREATE TRIGGER trg_on_transaction_finished<br />
                     AFTER INSERT OR UPDATE ON transactions...
@@ -1673,71 +1671,71 @@ export default function App() {
               </div>
 
               {/* Kartu Integrasi PWA */}
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-6 shadow-sm space-y-4">
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-6 shadow-sm space-y-4">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#FFF0F5] flex items-center justify-center border border-[#FFE4EC]">
-                    <Download className="w-4 h-4 text-[#F7477B]" />
+                  <div className="w-8 h-8 rounded-lg bg-[#6F4E37] flex items-center justify-center border border-[#6F4E37]/20">
+                    <Download className="w-4 h-4 text-[#FCF9F4]" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-[#6B3A44]">Aplikasi Native Desktop &amp; Mobile (PWA)</h3>
-                    <p className="text-[11px] font-medium text-[#857375] mt-0.5">Jalankan AuraDesk langsung dari layar utama untuk kemudahan akses offline.</p>
+                    <h3 className="text-sm font-semibold text-[#141414]">Aplikasi Native Desktop &amp; Mobile (PWA)</h3>
+                    <p className="text-[11px] font-medium text-[#6E5A4B] mt-0.5">Jalankan BarberDesk langsung dari layar utama untuk kemudahan akses offline.</p>
                   </div>
                 </div>
 
                 {installed ? (
-                  <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3">
-                    <CheckCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
+                    <CheckCircle className="w-5 h-5 text-emerald-600 mt-0.5 flex-shrink-0" />
                     <div>
-                      <h4 className="text-xs font-bold text-green-800">Aplikasi Terpasang (Standalone Mode)</h4>
-                      <p className="text-xs font-normal text-green-700 mt-1 leading-relaxed">
-                        AuraDesk saat ini berjalan sebagai aplikasi native terinstal. Anda mendapatkan performa optimal dan perlindungan sinkronisasi data offline terbaik.
+                      <h4 className="text-xs font-bold text-emerald-800">Aplikasi Terpasang (Standalone Mode)</h4>
+                      <p className="text-xs font-normal text-emerald-700 mt-1 leading-relaxed">
+                        BarberDesk saat ini berjalan sebagai aplikasi native terinstal. Anda mendapatkan performa optimal dan perlindungan sinkronisasi data offline terbaik.
                       </p>
                     </div>
                   </div>
                 ) : isInstallable ? (
-                  <div className="border border-[#F2C6CE] bg-[#FFF7FA] rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                  <div className="border border-[#DFCEB8] bg-[#FAF5EE] rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div className="space-y-1">
-                      <h4 className="text-xs font-bold text-[#C0365A]">Aplikasi Siap Diunduh</h4>
-                      <p className="text-xs font-normal text-on-surface-variant leading-relaxed max-w-lg">
-                        Unduh AuraDesk untuk mendapatkan shortcut di desktop komputer atau handphone Anda. Nikmati transisi layar lebih cepat dan keandalan data 100% offline.
+                      <h4 className="text-xs font-bold text-[#141414]">Aplikasi Siap Diunduh</h4>
+                      <p className="text-xs font-normal text-[#6E5A4B] leading-relaxed max-w-lg">
+                        Unduh BarberDesk untuk mendapatkan shortcut di desktop komputer atau handphone Anda. Nikmati transisi layar lebih cepat dan keandalan data 100% offline.
                       </p>
                     </div>
                     <button 
                       onClick={installApp}
-                      className="bg-[#F7477B] text-white hover:bg-[#C0365A] font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-[0_4px_14px_rgba(247,71,123,0.20)] hover:shadow-[0_6px_20px_rgba(247,71,123,0.30)] flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
+                      className="bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-premium-sm flex items-center gap-2 cursor-pointer flex-shrink-0 self-stretch sm:self-auto justify-center"
                     >
                       <Download className="w-4 h-4" />
                       Pasang Aplikasi
                     </button>
                   </div>
                 ) : showIOSPrompt ? (
-                  <div className="border border-[#F2C6CE] bg-[#FFF7FA] rounded-xl p-4 space-y-3">
+                  <div className="border border-[#DFCEB8] bg-[#FAF5EE] rounded-xl p-4 space-y-3">
                     <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4 text-[#F7477B]" />
-                      <h4 className="text-xs font-bold text-[#C0365A]">Petunjuk Instalasi untuk iOS Safari (iPhone / iPad)</h4>
+                      <Smartphone className="w-4 h-4 text-[#6F4E37]" />
+                      <h4 className="text-xs font-bold text-[#141414]">Petunjuk Instalasi untuk iOS Safari (iPhone / iPad)</h4>
                     </div>
-                    <p className="text-xs font-normal text-on-surface-variant leading-relaxed">
-                      Browser iOS Safari tidak mendukung unduhan otomatis sekali klik. Silakan ikuti langkah manual berikut untuk memasang AuraDesk:
+                    <p className="text-xs font-normal text-[#6E5A4B] leading-relaxed">
+                      Browser iOS Safari tidak mendukung unduhan otomatis sekali klik. Silakan ikuti langkah manual berikut untuk memasang BarberDesk:
                     </p>
-                    <ol className="text-xs font-normal text-on-surface-variant space-y-2 pl-4 list-decimal leading-relaxed">
+                    <ol className="text-xs font-normal text-[#6E5A4B] space-y-2 pl-4 list-decimal leading-relaxed">
                       <li>
-                        Ketuk tombol <strong>Bagikan (Share)</strong> <span className="bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 text-[10px] font-mono">📥</span> atau <span className="bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 text-[10px] font-mono">⎋</span> di bar bawah Safari Anda.
+                        Ketuk tombol <strong className="text-[#141414]">Bagikan (Share)</strong> <span className="bg-[#FCF9F4] px-1.5 py-0.5 rounded border border-[#DFCEB8] text-[10px] font-mono">📥</span> atau <span className="bg-[#FCF9F4] px-1.5 py-0.5 rounded border border-[#DFCEB8] text-[10px] font-mono">⎋</span> di bar bawah Safari Anda.
                       </li>
                       <li>
-                        Gulir menu bagikan ke bawah, pilih opsi <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong> <span className="bg-zinc-100 px-1.5 py-0.5 rounded border border-zinc-200 text-[10px] font-mono">＋</span>.
+                        Gulir menu bagikan ke bawah, pilih opsi <strong className="text-[#141414]">&quot;Tambahkan ke Layar Utama&quot; (Add to Home Screen)</strong> <span className="bg-[#FCF9F4] px-1.5 py-0.5 rounded border border-[#DFCEB8] text-[10px] font-mono">＋</span>.
                       </li>
                       <li>
-                        Ketuk tombol <strong>"Tambah" (Add)</strong> di sudut kanan atas layar untuk mengonfirmasi.
+                        Ketuk tombol <strong className="text-[#141414]">&quot;Tambah&quot; (Add)</strong> di sudut kanan atas layar untuk mengonfirmasi.
                       </li>
                     </ol>
                   </div>
                 ) : (
-                  <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-4 flex items-start gap-3">
-                    <Info className="w-5 h-5 text-zinc-500 mt-0.5 flex-shrink-0" />
+                  <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl p-4 flex items-start gap-3">
+                    <Info className="w-5 h-5 text-[#6F4E37] mt-0.5 flex-shrink-0" />
                     <div>
-                      <h4 className="text-xs font-bold text-zinc-700">PWA Didukung oleh Browser Anda</h4>
-                      <p className="text-xs font-normal text-zinc-600 mt-1 leading-relaxed">
-                        Aplikasi PWA dapat berjalan optimal di browser modern seperti Google Chrome, Microsoft Edge, Safari, dan Opera. Pastikan Anda menggunakan salah satu browser tersebut untuk memasang AuraDesk sebagai aplikasi standalone.
+                      <h4 className="text-xs font-bold text-[#141414]">PWA Didukung oleh Browser Anda</h4>
+                      <p className="text-xs font-normal text-[#6E5A4B] mt-1 leading-relaxed">
+                        Aplikasi PWA dapat berjalan optimal di browser modern seperti Google Chrome, Microsoft Edge, Safari, dan Opera. Pastikan Anda menggunakan salah satu browser tersebut untuk memasang BarberDesk sebagai aplikasi standalone.
                       </p>
                     </div>
                   </div>
@@ -1746,24 +1744,24 @@ export default function App() {
 
               {/* Detailed IndexedDB Queue Inspector Dashboard */}
               <Suspense fallback={
-                <div className="bg-white border border-[#F2C6CE] rounded-xl p-8 text-center space-y-4 shadow-md">
-                  <div className="w-8 h-8 border-4 border-[#D98897] border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="text-xs text-on-surface-variant font-semibold">Memuat Telemetri &amp; Antrean...</p>
+                <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 shadow-sm">
+                  <div className="w-8 h-8 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-[#6E5A4B] font-semibold">Memuat Telemetri &amp; Antrean...</p>
                 </div>
               }>
                 <QueueInspector userRole={userRole} />
               </Suspense>
 
               {/* Developer walkthrough hints */}
-              <div className="bg-white border border-[#F2C6CE] rounded-xl p-6 shadow-sm space-y-3">
-                <div className="flex items-center gap-1.5 text-primary">
-                  <Info className="w-4 h-4 text-[#D98897]" />
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-6 shadow-sm space-y-3">
+                <div className="flex items-center gap-1.5 text-[#4A3323]">
+                  <Info className="w-4 h-4 text-[#6F4E37]" />
                   <span className="font-semibold text-xs uppercase tracking-wide">Developer &amp; QA Walkthrough Guide:</span>
                 </div>
-                <div className="text-sm font-normal text-on-surface-variant leading-relaxed space-y-1">
+                <div className="text-sm font-normal text-[#6E5A4B] leading-relaxed space-y-1">
                   <p>1. **Uji Kasus Offline:** Matikan jaringan dengan memilih tombol **OFFLINE** di kanan atas.</p>
                   <p>2. **Proses POS Transaksi:** Pilih menu Terminal POS, isi keranjang, select Pembayaran **Opsi B (Bukti Transfer)**.</p>
-                  <p>3. **Uji Komperesor Berkas:** Unggah foto acak pada input berkas. Utilitas visual akan menampilkan kompresi instan dari foto asli (misal 5MB) berukuran super kecil (112KB), di bawah batas standar **&lt; 150KB**!</p>
+                  <p>3. **Uji Kompresor Berkas:** Unggah foto acak pada input berkas. Utilitas visual akan menampilkan kompresi instan dari foto asli (misal 5MB) berukuran super kecil (112KB), di bawah batas standar **&lt; 150KB**!</p>
                   <p>4. **Selesaikan Transaksi:** Selesaikan dan cetak struk. Transaksi akan langsung masuk ke tabel IndexedDB.</p>
                   <p>5. **Kembali Online:** Klik tombol **ONLINE**. Tonton sinkronisasi FIFO instan, total omset bertambah, dan loyalty tier pemilik dihitung ulang secara otomatis berkat database triggers!</p>
                 </div>
@@ -1777,22 +1775,22 @@ export default function App() {
       {/* Receipts Secure Viewer Modal */}
       {isReceiptModalOpen && activeReceiptUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#261C1D]/60 backdrop-blur-sm" onClick={() => setIsReceiptModalOpen(false)} />
-          <div className="relative bg-white border border-[#F2C6CE] max-w-lg w-full rounded-2xl p-6 shadow-2xl overflow-hidden anim-zoom-in">
-            <div className="flex justify-between items-center pb-3 border-b border-[#F2C6CE]/60">
-              <h3 className="text-sm font-semibold text-[#6B3A44] uppercase tracking-wider font-display">Bukti Pembayaran Terverifikasi</h3>
-              <button onClick={() => setIsReceiptModalOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold">
+          <div className="absolute inset-0 bg-[#141414]/60 backdrop-blur-sm" onClick={() => setIsReceiptModalOpen(false)} />
+          <div className="relative bg-[#FCF9F4] border border-[#DFCEB8] max-w-lg w-full rounded-2xl p-6 shadow-2xl overflow-hidden anim-zoom-in">
+            <div className="flex justify-between items-center pb-3 border-b border-[#DFCEB8]">
+              <h3 className="text-sm font-semibold text-[#141414] uppercase tracking-wider font-display">Bukti Pembayaran Terverifikasi</h3>
+              <button onClick={() => setIsReceiptModalOpen(false)} className="text-[#6E5A4B] hover:text-[#141414] font-bold cursor-pointer">
                 ✕
               </button>
             </div>
-            <div className="mt-4 border border-outline-variant bg-slate-50 rounded-xl overflow-hidden max-h-[60vh] flex items-center justify-center">
+            <div className="mt-4 border border-[#DFCEB8] bg-[#FAF5EE] rounded-xl overflow-hidden max-h-[60vh] flex items-center justify-center">
               <img src={activeReceiptUrl} alt="Secure Receipt" className="object-contain w-full h-full max-h-[50vh]" referrerPolicy="no-referrer" />
             </div>
-            <div className="mt-4 flex justify-between items-center text-xs text-on-surface-variant font-medium">
+            <div className="mt-4 flex justify-between items-center text-xs text-[#6E5A4B] font-medium">
               <span>🔒 Signed URL Aktif (Kedaluwarsa 30 Menit)</span>
               <button
                 onClick={() => setIsReceiptModalOpen(false)}
-                className="bg-[#D98897] text-white font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 cursor-pointer"
+                className="bg-[#6F4E37] text-[#FCF9F4] font-bold px-4 py-2 rounded-lg text-xs hover:bg-[#583C29] cursor-pointer"
               >
                 Tutup Viewer
               </button>
@@ -1801,31 +1799,31 @@ export default function App() {
         </div>
       )}
       {isMobile && (
-        <div className="fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-[#F2C6CE] flex justify-around items-center z-40 shadow-lg px-2">
+        <div className="fixed bottom-0 left-0 right-0 h-16 bg-[#141414] border-t border-[#2E2620] flex justify-around items-center z-40 shadow-lg px-2">
           <button 
             onClick={() => { setCurrentTab('pos'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-[#C0365A] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'pos' && !isMobileMenuOpen ? 'text-[#E8D8C3] font-bold' : 'text-[#8A7A6B]'}`}
           >
             <ShoppingBag className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Terminal POS</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('appointments'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-[#C0365A] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'appointments' && !isMobileMenuOpen ? 'text-[#E8D8C3] font-bold' : 'text-[#8A7A6B]'}`}
           >
             <Calendar className="w-5 h-5" />
-            <span className="text-[10px] mt-0.5">Janji Temu</span>
+            <span className="text-[10px] mt-0.5">Jadwal</span>
           </button>
           <button 
             onClick={() => { setCurrentTab('customers'); setIsMobileMenuOpen(false); }}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-[#C0365A] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${currentTab === 'customers' && !isMobileMenuOpen ? 'text-[#E8D8C3] font-bold' : 'text-[#8A7A6B]'}`}
           >
             <Users className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Pelanggan</span>
           </button>
           <button 
             onClick={() => setIsMobileMenuOpen(true)}
-            className={`flex flex-col items-center justify-center flex-1 py-1 ${isMobileMenuOpen ? 'text-[#C0365A] font-bold' : 'text-gray-400'}`}
+            className={`flex flex-col items-center justify-center flex-1 py-1 ${isMobileMenuOpen ? 'text-[#E8D8C3] font-bold' : 'text-[#8A7A6B]'}`}
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px] mt-0.5">Lainnya</span>
@@ -1835,59 +1833,59 @@ export default function App() {
 
       {/* Drawer Menu Lainnya */}
       {isMobile && isMobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/50 backdrop-blur-xs">
           <div className="absolute inset-0" onClick={() => setIsMobileMenuOpen(false)} />
-          <div className="relative bg-white rounded-t-3xl p-6 shadow-2xl max-h-[70vh] overflow-y-auto space-y-5">
-            <div className="flex justify-between items-center pb-2 border-b border-[#FFE4EC]">
-              <h3 className="text-sm font-bold text-[#6B3A44] uppercase tracking-wider">AuraDesk Menu</h3>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="text-zinc-400 hover:text-zinc-600 font-bold p-1">✕</button>
+          <div className="relative bg-[#FCF9F4] border-t border-[#DFCEB8] rounded-t-3xl p-6 shadow-2xl max-h-[70vh] overflow-y-auto space-y-5">
+            <div className="flex justify-between items-center pb-2 border-b border-[#DFCEB8]">
+              <h3 className="text-sm font-bold text-[#141414] uppercase tracking-wider font-display">BarberDesk Menu</h3>
+              <button onClick={() => setIsMobileMenuOpen(false)} className="text-[#6E5A4B] hover:text-[#141414] font-bold p-1 cursor-pointer">✕</button>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('dashboard'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'dashboard' ? 'bg-[#FFF0F5] border-[#F2C6CE] text-[#C0365A] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'dashboard' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
                 >
-                  <LayoutDashboard className="w-4 h-4 text-[#F7477B]" />
+                  <LayoutDashboard className="w-4 h-4" />
                   <span>Dashboard</span>
                 </button>
               )}
               <button 
                 onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-[#FFF0F5] border-[#F2C6CE] text-[#C0365A] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
               >
-                <Bookmark className="w-4 h-4 text-[#F7477B]" />
+                <Bookmark className="w-4 h-4" />
                 <span>Katalog Layanan</span>
               </button>
               {userRole === 'Owner/Manager' && (
                 <button 
                   onClick={() => { setCurrentTab('users'); setIsMobileMenuOpen(false); }}
-                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'users' ? 'bg-[#FFF0F5] border-[#F2C6CE] text-[#C0365A] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                  className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'users' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
                 >
-                  <Users className="w-4 h-4 text-[#F7477B]" />
-                  <span>Manajemen Staf</span>
+                  <Users className="w-4 h-4" />
+                  <span>Staf &amp; Kapster</span>
                 </button>
               )}
               <button 
                 onClick={() => { setCurrentTab('settings'); setIsMobileMenuOpen(false); }}
-                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'settings' ? 'bg-[#FFF0F5] border-[#F2C6CE] text-[#C0365A] font-bold' : 'border-zinc-100 text-zinc-600 hover:bg-zinc-50'}`}
+                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'settings' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
               >
-                <Settings className="w-4 h-4 text-[#F7477B]" />
+                <Settings className="w-4 h-4" />
                 <span>Pengaturan</span>
               </button>
             </div>
 
-            <div className="border-t border-[#FFE4EC] pt-4 flex flex-col gap-3.5">
-              <div className="flex items-center gap-3 bg-[#FFF7FA] p-3 rounded-2xl border border-[#FFE4EC]">
-                <div className="w-8 h-8 rounded-lg bg-[#F7477B] flex items-center justify-center text-white"><User className="w-4 h-4" /></div>
+            <div className="border-t border-[#DFCEB8] pt-4 flex flex-col gap-3.5">
+              <div className="flex items-center gap-3 bg-[#FAF5EE] p-3 rounded-2xl border border-[#DFCEB8]">
+                <div className="w-8 h-8 rounded-lg bg-[#6F4E37] flex items-center justify-center text-[#FCF9F4]"><User className="w-4 h-4" /></div>
                 <div>
-                  <span className="text-xs font-bold text-[#C0365A] block leading-tight">{currentUser.nama_lengkap}</span>
-                  <span className="text-[9px] font-bold text-gray-400 block uppercase mt-0.5">{userRole}</span>
+                  <span className="text-xs font-bold text-[#141414] block leading-tight">{currentUser.nama_lengkap}</span>
+                  <span className="text-[9px] font-bold text-[#6E5A4B] block uppercase mt-0.5">{userRole === 'Terapis' ? 'Kapster' : userRole}</span>
                 </div>
               </div>
               <button 
                 onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }}
-                className="w-full py-3 bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold rounded-2xl text-xs flex justify-center items-center gap-2"
+                className="w-full py-3 bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 font-bold rounded-2xl text-xs flex justify-center items-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 Keluar Sistem

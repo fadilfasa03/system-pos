@@ -1,6 +1,6 @@
 {
-  "name": "FSRMS v2.0",
-  "description": "Premium salon and reflexology management system featuring POS terminal with offline mode, bento-grid dashboard, customer database with conflict checking, service catalog, and appointments planner.",
+  "name": "BarberDesk POS v2.0",
+  "description": "Classic-modern barbershop management and offline-first POS system featuring terminal checkout, analytics dashboard, customer database, grooming catalog, and kapster scheduling.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

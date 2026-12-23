@@ -19,11 +19,11 @@ export default defineConfig(() => {
 
         // PWA Web App Manifest — required for "Add to Home Screen"
         manifest: {
-          name: 'AuraDesk — Fenina Salon & Reflexology',
-          short_name: 'AuraDesk',
-          description: 'Sistem manajemen kasir & janji temu offline-first untuk Fenina Salon & Reflexology.',
-          theme_color: '#D98897',
-          background_color: '#FAF6F6',
+          name: 'BarberDesk — Classic Cuts & Grooming',
+          short_name: 'BarberDesk',
+          description: 'Sistem kasir & manajemen jadwal kapster offline-first untuk Barbershop.',
+          theme_color: '#6F4E37',
+          background_color: '#141414',
           display: 'standalone',
           orientation: 'landscape',
           start_url: '/',
