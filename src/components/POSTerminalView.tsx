@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
-import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction } from '../types';
+import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
@@ -18,12 +18,14 @@ interface POSTerminalViewProps {
   treatments: Treatment[];
   onAddTransaction: (amount: number, updatedCustomersList: Customer[], appointmentId?: string) => void;
   customers: Customer[];
+  therapists?: Therapist[];
   isOnline: boolean;
   onRefreshQueues: () => void;
   preFilledCart?: {
     customerId: string;
     treatmentId: string;
     appointmentId: string;
+    therapistId?: string;
   } | null;
   onClearPreFilledCart?: () => void;
   discounts: Discount[];
@@ -49,6 +51,7 @@ export default function POSTerminalView({
   treatments,
   onAddTransaction,
   customers,
+  therapists = [],
   isOnline,
   onRefreshQueues,
   preFilledCart,
@@ -96,13 +99,34 @@ export default function POSTerminalView({
       if (backup) {
         const parsed = JSON.parse(backup);
         if (parsed.selectedCustomerId) {
-          sessionStorage.removeItem('fsrms_emergency_cart_backup');
           return parsed.selectedCustomerId;
         }
       }
     } catch (e) { }
     return '00000000-0000-0000-0000-000000000000';
   });
+
+  const [selectedTherapistId, setSelectedTherapistId] = useState<string>(() => {
+    try {
+      const backup = sessionStorage.getItem('fsrms_emergency_cart_backup');
+      if (backup) {
+        const parsed = JSON.parse(backup);
+        sessionStorage.removeItem('fsrms_emergency_cart_backup');
+        if (parsed.selectedTherapistId) return parsed.selectedTherapistId;
+      }
+    } catch (e) { }
+    return '';
+  });
+
+  const activeTherapists = useMemo(
+    () => therapists.filter((t) => t.is_active),
+    [therapists]
+  );
+
+  const selectedTherapistName = useMemo(
+    () => activeTherapists.find((t) => t.id === selectedTherapistId)?.nama || '',
+    [activeTherapists, selectedTherapistId]
+  );
 
   useEffect(() => {
     if (customers.length > 0 && selectedCustomerId && !customers.some((c) => c.id === selectedCustomerId)) {
@@ -111,15 +135,22 @@ export default function POSTerminalView({
   }, [customers, selectedCustomerId]);
 
   useEffect(() => {
+    if (activeTherapists.length > 0 && selectedTherapistId && !activeTherapists.some((t) => t.id === selectedTherapistId)) {
+      setSelectedTherapistId('');
+    }
+  }, [activeTherapists, selectedTherapistId]);
+
+  useEffect(() => {
     if (cart.length > 0) {
       sessionStorage.setItem('fsrms_emergency_cart_backup', JSON.stringify({
         cart,
-        selectedCustomerId
+        selectedCustomerId,
+        selectedTherapistId
       }));
     } else {
       sessionStorage.removeItem('fsrms_emergency_cart_backup');
     }
-  }, [cart, selectedCustomerId]);
+  }, [cart, selectedCustomerId, selectedTherapistId]);
 
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | undefined>(undefined);
 
@@ -358,6 +389,9 @@ export default function POSTerminalView({
         setCart([{ treatment, quantity: 1 }]);
         setSelectedCustomerId(preFilledCart.customerId);
         setActiveAppointmentId(preFilledCart.appointmentId);
+        if (preFilledCart.therapistId) {
+          setSelectedTherapistId(preFilledCart.therapistId);
+        }
       }
       if (onClearPreFilledCart) {
         onClearPreFilledCart();
@@ -435,8 +469,11 @@ export default function POSTerminalView({
     return Array.isArray(offlineQueue) && offlineQueue.some(item => item.type === 'CLOSE_CASH_SHIFT');
   }, [offlineQueue]);
 
+  const isTherapistRequiredMissing = activeTherapists.length > 0 && !selectedTherapistId;
+
   const isCheckoutDisabled =
     cart.length === 0 ||
+    isTherapistRequiredMissing ||
     !isOfflineVerificationSatisfied ||
     hasPendingClose ||
     isCheckingOut ||
@@ -557,6 +594,7 @@ export default function POSTerminalView({
       customer_phone: finalCustomerPhone,
       processed_by: cleanCashierId,
       shift_id: activeShift?.id || null,
+      therapist_id: selectedTherapistId || null,
       operator_name: activeShift?.operator_name || undefined,
       appointment_id: activeAppointmentId,
       discount_id: activeCustomer.discount_id || undefined,
@@ -606,6 +644,7 @@ export default function POSTerminalView({
           customer_phone: tx.customer_phone,
           processed_by: tx.processed_by,
           shift_id: tx.shift_id || null,
+          therapist_id: tx.therapist_id || null,
           appointment_id: tx.appointment_id || null,
           discount_id: tx.discount_id || null,
           discount_amount: tx.discount_amount,
@@ -626,6 +665,17 @@ export default function POSTerminalView({
           const retryRes = await supabase.from('transactions').insert({
             ...txInsertPayload,
             customer_id: '00000000-0000-0000-0000-000000000000'
+          });
+          txErr = retryRes.error;
+        }
+
+        if (txErr && txErr.code === '23503' && txErr.message?.includes('transactions_therapist_id_fkey')) {
+          console.warn('[Checkout] therapist_id not found in cloud DB, retrying without therapist_id');
+          tx.therapist_id = null;
+          const retryRes = await supabase.from('transactions').insert({
+            ...txInsertPayload,
+            customer_id: tx.customer_id,
+            therapist_id: null
           });
           txErr = retryRes.error;
         }
@@ -832,6 +882,7 @@ export default function POSTerminalView({
   const handleCloseReceipt = () => {
     setIsCheckoutSuccessOpen(false);
     setCart([]);
+    setSelectedTherapistId('');
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
@@ -1059,6 +1110,9 @@ export default function POSTerminalView({
             selectedCustomerId={selectedCustomerId}
             setSelectedCustomerId={setSelectedCustomerId}
             customers={customers}
+            therapists={therapists}
+            selectedTherapistId={selectedTherapistId}
+            setSelectedTherapistId={setSelectedTherapistId}
             CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
             isCheckoutDisabled={isCheckoutDisabled}
             isCheckingOut={isCheckingOut}
@@ -1106,6 +1160,9 @@ export default function POSTerminalView({
                   selectedCustomerId={selectedCustomerId}
                   setSelectedCustomerId={setSelectedCustomerId}
                   customers={customers}
+                  therapists={therapists}
+                  selectedTherapistId={selectedTherapistId}
+                  setSelectedTherapistId={setSelectedTherapistId}
                   CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
                   isCheckoutDisabled={isCheckoutDisabled}
                   isCheckingOut={isCheckingOut}
@@ -1152,6 +1209,7 @@ export default function POSTerminalView({
         isOpen={isCheckoutSuccessOpen}
         onClose={handleCloseReceipt}
         activeShift={activeShift}
+        therapistName={selectedTherapistName}
         capturedCustomerName={capturedCustomerName}
         activeCustomer={activeCustomer}
         CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}

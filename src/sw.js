@@ -363,6 +363,7 @@ async function backgroundSyncFlush() {
           customer_phone: mut.payload.customer_phone || null,
           processed_by: mut.payload.processed_by,
           shift_id: mut.payload.shift_id || null,
+          therapist_id: mut.payload.therapist_id || null,
           appointment_id: mut.payload.appointment_id || null,
           discount_id: mut.payload.discount_id || null,
           discount_amount: mut.payload.discount_amount || 0,

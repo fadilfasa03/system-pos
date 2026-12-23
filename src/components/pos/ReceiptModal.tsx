@@ -9,6 +9,7 @@ interface ReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
   activeShift: CashShift | null;
+  therapistName?: string;
   capturedCustomerName: string;
   activeCustomer: Customer;
   CHECKOUT_V2_ENABLED: boolean;
@@ -33,6 +34,7 @@ export default function ReceiptModal({
   isOpen,
   onClose,
   activeShift,
+  therapistName,
   capturedCustomerName,
   activeCustomer,
   CHECKOUT_V2_ENABLED,
@@ -202,6 +204,13 @@ export default function ReceiptModal({
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
                 <span className="font-bold">{kasirName}</span>
               </div>
+              {therapistName && (
+                <div className="flex w-full">
+                  <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Kapster</span>
+                  <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>
+                  <span className="font-bold">{therapistName.toUpperCase()}</span>
+                </div>
+              )}
               <div className="flex w-full">
                 <span className="inline-block" style={{ width: '72px', flexShrink: 0 }}>Pelanggan</span>
                 <span className="inline-block text-center" style={{ width: '10px', flexShrink: 0 }}>:</span>

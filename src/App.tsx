@@ -209,6 +209,7 @@ export default function App() {
     customerId: string;
     treatmentId: string;
     appointmentId: string;
+    therapistId?: string;
   } | null>(null);
 
   // Decoupled states using IndexedDB caches
@@ -1267,11 +1268,12 @@ export default function App() {
     // Move status to 'In Progress' via unified helper
     await updateAppointmentStatus(app, 'In Progress');
 
-    // Centralize preFilledCart draft details (align Guest Customer ID)
+    // Centralize preFilledCart draft details (align Guest Customer ID & carry kapster ID)
     setPosDraft({
       customerId: app.customer_id || '00000000-0000-0000-0000-000000000000',
       treatmentId: app.service_id,
-      appointmentId: app.id
+      appointmentId: app.id,
+      therapistId: app.therapist_id
     });
 
     // Redirect to POS tab
@@ -1545,6 +1547,7 @@ export default function App() {
                 treatments={treatments.filter(t => t.is_active !== false)} 
                 onAddTransaction={handleNewTransaction}
                 customers={customers}
+                therapists={therapists}
                 isOnline={isOnline}
                 onRefreshQueues={loadQueueCounts}
                 preFilledCart={posDraft}

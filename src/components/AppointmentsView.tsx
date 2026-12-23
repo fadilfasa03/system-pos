@@ -99,9 +99,10 @@ export default function AppointmentsView({
     return list.filter(t => t.is_active);
   }, [therapistList]);
 
-  // Form Booking States
+  // Form Booking States (default customer to Walk-in Customer/Guest for fast barbershop booking)
+  const WALKIN_CUSTOMER_ID = '00000000-0000-0000-0000-000000000000';
   const [formData, setFormData] = useState({
-    customerId: '',
+    customerId: WALKIN_CUSTOMER_ID,
     customerName: '',
     therapistId: '',
     therapistName: '',
@@ -265,7 +266,7 @@ export default function AppointmentsView({
       setIsDrawerOpen(false);
       const defaultTherapist = activeTherapists[0];
       setFormData({
-        customerId: '',
+        customerId: WALKIN_CUSTOMER_ID,
         customerName: '',
         therapistId: defaultTherapist?.id ?? '',
         therapistName: defaultTherapist?.nama ?? '',

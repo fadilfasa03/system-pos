@@ -632,6 +632,7 @@ async function doFlushMutationQueue() {
           customer_phone: mut.payload.customer_phone || null,
           processed_by: mut.payload.processed_by,
           appointment_id: mut.payload.appointment_id || null,
+          therapist_id: mut.payload.therapist_id || null,
           discount_id: mut.payload.discount_id || null,
           discount_amount: mut.payload.discount_amount || 0,
           payment_method: mut.payload.payment_method,

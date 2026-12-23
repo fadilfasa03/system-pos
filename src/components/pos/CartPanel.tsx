@@ -1,6 +1,6 @@
 import React from 'react';
 import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, Scissors, Loader2 } from 'lucide-react';
-import { CartItem, Customer, Discount } from '../../types';
+import { CartItem, Customer, Discount, Therapist } from '../../types';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
@@ -14,6 +14,9 @@ interface CartPanelProps {
   selectedCustomerId: string;
   setSelectedCustomerId: (id: string) => void;
   customers: Customer[];
+  therapists: Therapist[];
+  selectedTherapistId: string;
+  setSelectedTherapistId: (id: string) => void;
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
   isCheckingOut?: boolean;
@@ -43,6 +46,9 @@ export default function CartPanel({
   selectedCustomerId,
   setSelectedCustomerId,
   customers,
+  therapists,
+  selectedTherapistId,
+  setSelectedTherapistId,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
   isCheckingOut = false,
@@ -107,6 +113,29 @@ export default function CartPanel({
             </div>
           </div>
         )}
+
+        <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#DFCEB8]/70">
+          <label htmlFor="pos-kapster-select" className="text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B] flex items-center gap-1.5 shrink-0">
+            <Scissors className="w-3.5 h-3.5 text-[#6F4E37]" />
+            <span>Kapster</span>
+          </label>
+          <select
+            id="pos-kapster-select"
+            value={selectedTherapistId}
+            onChange={(e) => setSelectedTherapistId(e.target.value)}
+            disabled={isCheckingOut}
+            className={`flex-1 max-w-[210px] text-[11px] font-bold bg-[#FCF9F4] px-2.5 py-1.5 rounded-lg border text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              therapists.some(t => t.is_active) && !selectedTherapistId
+                ? 'border-[#6F4E37]/60'
+                : 'border-[#DFCEB8]'
+            }`}
+          >
+            <option value="">-- Pilih Kapster --</option>
+            {therapists.filter((t) => t.is_active).map((t) => (
+              <option key={t.id} value={t.id}>{t.nama}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Cart Items List */}
@@ -325,6 +354,10 @@ export default function CartPanel({
           <p className="text-center text-[10px] text-red-600 font-bold uppercase tracking-wide mt-2 flex items-center justify-center gap-1">
             <AlertCircle className="w-3.5 h-3.5 text-red-600" />
             Shift closed pending offline flush.
+          </p>
+        ) : !isCheckingOut && cart.length > 0 && therapists.some(t => t.is_active) && !selectedTherapistId ? (
+          <p className="text-center text-[10px] text-[#6F4E37] font-bold uppercase tracking-wide mt-2">
+            Pilih kapster yang melayani terlebih dahulu.
           </p>
         ) : !isCheckingOut && isCheckoutDisabled && cart.length > 0 && !isOnline ? (
           <p className="text-center text-[10px] text-red-600 font-bold uppercase tracking-wide mt-2">
