@@ -157,6 +157,30 @@ export interface CashShift {
 }
 
 // -------------------------------------------------------------------------
+// WalkinQueueItem — papan antrean walk-in & status kursi barbershop
+// Sourced from: walkin_queue table
+// -------------------------------------------------------------------------
+export interface WalkinQueueItem {
+  id: string;
+  queue_date: string;                 // YYYY-MM-DD (Asia/Jakarta)
+  queue_number: number;               // 1, 2, 3... -> ditampilkan A01, A02
+  customer_id: string;                // FK -> customers.id (default Walk-in Guest)
+  guest_name?: string | null;         // Nama panggilan tamu walk-in (opsional)
+  customer_name?: string;             // Derived display name
+  preferred_therapist_id?: string | null; // NULL = Bebas / Siapa Saja
+  preferred_therapist_name?: string;
+  assigned_therapist_id?: string | null;  // Kapster yang melayani saat In Chair
+  assigned_therapist_name?: string;
+  service_id?: string | null;         // FK -> services.id (opsional)
+  service_name?: string;
+  status: 'Waiting' | 'In Chair' | 'Done' | 'Cancelled';
+  notes?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+}
+
+// -------------------------------------------------------------------------
 // SystemUser / Staff — Sourced from users table
 // -------------------------------------------------------------------------
 export interface SystemUser {

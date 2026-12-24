@@ -10,7 +10,8 @@ import {
   Scissors,
   LayoutDashboard,
   ChevronRight,
-  Coins
+  Coins,
+  ClipboardList
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -35,6 +36,7 @@ export default function Sidebar({
   const navItems = [
     ...(userRole === 'Owner/Manager' ? [{ id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard }] : []),
     ...(userRole !== 'Terapis' ? [{ id: 'pos', label: 'Terminal POS', icon: ShoppingBag }] : []),
+    { id: 'queue', label: 'Antrean & Kursi', icon: ClipboardList },
     { id: 'customers', label: 'Basis Data Pelanggan', icon: Users },
     { id: 'catalog', label: 'Katalog Layanan', icon: Bookmark },
     { id: 'appointments', label: 'Matriks Jadwal Kapster', icon: Calendar },

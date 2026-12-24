@@ -16,15 +16,16 @@ type OfflineVerificationMode = 'sender' | 'photo';
 
 interface POSTerminalViewProps {
   treatments: Treatment[];
-  onAddTransaction: (amount: number, updatedCustomersList: Customer[], appointmentId?: string) => void;
+  onAddTransaction: (amount: number, updatedCustomersList: Customer[], appointmentId?: string, walkinQueueId?: string) => void;
   customers: Customer[];
   therapists?: Therapist[];
   isOnline: boolean;
   onRefreshQueues: () => void;
   preFilledCart?: {
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    treatmentId?: string;
+    appointmentId?: string;
+    walkinQueueId?: string;
     therapistId?: string;
   } | null;
   onClearPreFilledCart?: () => void;
@@ -153,6 +154,7 @@ export default function POSTerminalView({
   }, [cart, selectedCustomerId, selectedTherapistId]);
 
   const [activeAppointmentId, setActiveAppointmentId] = useState<string | undefined>(undefined);
+  const [activeWalkinQueueId, setActiveWalkinQueueId] = useState<string | undefined>(undefined);
 
   // Void Flow States
   const [lastTransactionId, setLastTransactionId] = useState<string | null>(null);
@@ -381,17 +383,22 @@ export default function POSTerminalView({
     }
   };
 
-  // Auto-fill draft transaction from appointment
+  // Auto-fill draft transaction from appointment or walk-in queue chair
   useEffect(() => {
     if (preFilledCart) {
-      const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
-      if (treatment) {
-        setCart([{ treatment, quantity: 1 }]);
-        setSelectedCustomerId(preFilledCart.customerId);
-        setActiveAppointmentId(preFilledCart.appointmentId);
-        if (preFilledCart.therapistId) {
-          setSelectedTherapistId(preFilledCart.therapistId);
+      if (preFilledCart.treatmentId) {
+        const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
+        if (treatment) {
+          setCart([{ treatment, quantity: 1 }]);
         }
+      }
+      if (preFilledCart.customerId) {
+        setSelectedCustomerId(preFilledCart.customerId);
+      }
+      setActiveAppointmentId(preFilledCart.appointmentId);
+      setActiveWalkinQueueId(preFilledCart.walkinQueueId);
+      if (preFilledCart.therapistId) {
+        setSelectedTherapistId(preFilledCart.therapistId);
       }
       if (onClearPreFilledCart) {
         onClearPreFilledCart();
@@ -703,6 +710,13 @@ export default function POSTerminalView({
           await supabase.from('appointments').update(payload).eq('id', tx.appointment_id);
         }
 
+        if (activeWalkinQueueId) {
+          await supabase
+            .from('walkin_queue')
+            .update({ status: 'Done', completed_at: nowIso })
+            .eq('id', activeWalkinQueueId);
+        }
+
         if (finalCustomerId) {
           updatedCusts = updatedCusts.map((c) => {
             if (c.id === finalCustomerId) {
@@ -732,7 +746,7 @@ export default function POSTerminalView({
       onRefreshQueues();
     }
 
-    onAddTransaction(grandTotal, updatedCusts, activeAppointmentId);
+    onAddTransaction(grandTotal, updatedCusts, activeAppointmentId, activeWalkinQueueId);
 
     // Keep active shift's expected_cash in sync for Cash payments (both online and offline)
     if (paymentMethod === 'Cash' && activeShift?.id) {
@@ -886,6 +900,7 @@ export default function POSTerminalView({
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
+    setActiveWalkinQueueId(undefined);
     setLastTransactionId(null);
     setVoidReason('');
     setShowVoidInput(false);

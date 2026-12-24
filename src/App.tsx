@@ -25,7 +25,8 @@ import {
   Settings,
   Download,
   Smartphone,
-  Coins
+  Coins,
+  ClipboardList
 } from 'lucide-react';
 
 import Sidebar from './components/Sidebar';
@@ -42,6 +43,7 @@ const ServiceCatalogView = lazy(() => import('./components/ServiceCatalogView'))
 const AppointmentsView = lazy(() => import('./components/AppointmentsView'));
 const UserManagementView = lazy(() => import('./components/UserManagementView'));
 const KapsterCommissionView = lazy(() => import('./components/KapsterCommissionView'));
+const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
 
 import { useAuth } from './hooks/useAuth';
@@ -66,7 +68,7 @@ import {
   HybridRevenueResult
 } from './utils/dashboardSelectors';
 
-import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist } from './types';
+import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist, WalkinQueueItem } from './types';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
 import { runCustomerIdRecovery, hasInvalidCustomerIds } from './utils/recoveryMigration';
 import { runIntegrityCheck } from './utils/integrityChecker';
@@ -209,14 +211,16 @@ export default function App() {
 
   const [posDraft, setPosDraft] = useState<{
     customerId: string;
-    treatmentId: string;
-    appointmentId: string;
+    treatmentId?: string;
+    appointmentId?: string;
+    walkinQueueId?: string;
     therapistId?: string;
   } | null>(null);
 
   // Decoupled states using IndexedDB caches
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [walkinQueue, setWalkinQueue] = useState<WalkinQueueItem[]>([]);
   const [therapists, setTherapists] = useState<Therapist[]>([]);
   const [services, setServices] = useState<any[]>([]);
 
@@ -409,7 +413,8 @@ export default function App() {
               startTime,
               endTime,
               label: serviceData?.nama_layanan || 'Layanan Barbershop',
-              status: a.status || 'Scheduled'
+              status: a.status || 'Scheduled',
+              appointment_ts: a.appointment_ts
             };
           });
 
@@ -482,6 +487,81 @@ export default function App() {
     } catch (err) {
       console.error("Failed to load offline therapists from IndexedDB:", err);
     }
+  };
+
+  const getJakartaTodayStr = () =>
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+
+  const saveWalkinQueueCache = (items: WalkinQueueItem[], dateStr: string) => {
+    try {
+      localStorage.setItem(`barberdesk_walkin_queue_${dateStr}`, JSON.stringify(items));
+    } catch { /* ignore */ }
+  };
+
+  const fetchWalkinQueue = async () => {
+    const todayStr = getJakartaTodayStr();
+    try {
+      if (isOnline) {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { data, error } = await supabase
+          .from('walkin_queue')
+          .select(`
+            *,
+            customers ( nama_lengkap ),
+            preferred:preferred_therapist_id ( nama ),
+            assigned:assigned_therapist_id ( nama ),
+            services:service_id ( nama_layanan )
+          `)
+          .eq('queue_date', todayStr)
+          .order('queue_number', { ascending: true });
+
+        if (error) throw error;
+        if (data) {
+          const mapped: WalkinQueueItem[] = data.map((row: any) => {
+            const cust = Array.isArray(row.customers) ? row.customers[0] : row.customers;
+            const pref = Array.isArray(row.preferred) ? row.preferred[0] : row.preferred;
+            const asgn = Array.isArray(row.assigned) ? row.assigned[0] : row.assigned;
+            const svc = Array.isArray(row.services) ? row.services[0] : row.services;
+            return {
+              id: row.id,
+              queue_date: row.queue_date,
+              queue_number: Number(row.queue_number) || 1,
+              customer_id: row.customer_id,
+              guest_name: row.guest_name || null,
+              customer_name: cust?.nama_lengkap || undefined,
+              preferred_therapist_id: row.preferred_therapist_id || null,
+              preferred_therapist_name: pref?.nama || undefined,
+              assigned_therapist_id: row.assigned_therapist_id || null,
+              assigned_therapist_name: asgn?.nama || undefined,
+              service_id: row.service_id || null,
+              service_name: svc?.nama_layanan || undefined,
+              status: row.status || 'Waiting',
+              notes: row.notes || null,
+              started_at: row.started_at || null,
+              completed_at: row.completed_at || null,
+              created_at: row.created_at
+            };
+          });
+          setWalkinQueue(mapped);
+          saveWalkinQueueCache(mapped, todayStr);
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to fetch walkin_queue from Supabase, loading local cache:', err);
+    }
+
+    try {
+      const cached = localStorage.getItem(`barberdesk_walkin_queue_${todayStr}`);
+      if (cached) {
+        setWalkinQueue(JSON.parse(cached));
+      }
+    } catch { /* ignore */ }
   };
 
   // Derived state from useDashboardData and selectors
@@ -586,6 +666,7 @@ export default function App() {
         queryClient.invalidateQueries({ queryKey: ['transactions'] });
         fetchServices();
         fetchCustomers(); // FIX: Refresh customers after sync so newly-synced records appear in the UI
+        fetchWalkinQueue();
         runIntegrityAndAnomalyChecks();
       }
     };
@@ -769,11 +850,11 @@ export default function App() {
     if (!isLoggedIn) return;
     let isMounted = true;
     if (isOnline) {
-      Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices()])
+      Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices(), fetchWalkinQueue()])
         .then(() => { if (!isMounted) return; })
         .catch((err) => console.error("Batch fetch failed", err));
     } else {
-      Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices()])
+      Promise.all([fetchCustomers(), fetchAppointments(), fetchTherapists(), fetchDiscounts(), fetchServices(), fetchWalkinQueue()])
         .then(() => { if (!isMounted) return; })
         .catch((err) => console.error("Batch offline load failed", err));
     }
@@ -1090,11 +1171,23 @@ export default function App() {
       // 2. Update React memory state
       setAppointments(prev => prev.map(a => a.id === app.id ? updatedApp : a));
 
-      // 3. Queue the UPDATE_APPOINTMENT status mutation
+      // 3. Update directly in Supabase when online; queue offline if offline/failed
+      if (isOnline) {
+        try {
+          const { supabase } = await import('./lib/supabaseClient');
+          const { error } = await supabase
+            .from('appointments')
+            .update({ status: newStatus })
+            .eq('id', app.id);
+          if (!error) return;
+        } catch (onlineErr) {
+          console.warn('Online appointment status update failed, queuing offline:', onlineErr);
+        }
+      }
+
       await safeAddToQueue({ type: 'UPDATE_APPOINTMENT', payload: dbPayload });
       await loadQueueCounts();
 
-      // 4. If online, trigger sync
       if (isOnline) {
         triggerManualSync();
       }
@@ -1179,7 +1272,7 @@ export default function App() {
     }
   };
 
-  const handleNewTransaction = async (grandTotal: number, updatedCustomersList?: Customer[], appointmentId?: string) => {
+  const handleNewTransaction = async (grandTotal: number, updatedCustomersList?: Customer[], appointmentId?: string, walkinQueueId?: string) => {
     // Fire event instantly for < 1ms dashboard update reactivity
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('pos-queue-updated'));
@@ -1207,6 +1300,223 @@ export default function App() {
       setNotifications(prev => [`Booking #${appointmentId.substring(0, 8)} lunas & diset 'Done'!`, ...prev]);
       setNotificationsCount(n => n + 1);
     }
+
+    // If checkout is linked to a walk-in queue item, mark queue item as Done so chair becomes available
+    if (walkinQueueId) {
+      const completedAt = new Date().toISOString();
+      const todayStr = getJakartaTodayStr();
+      setWalkinQueue(prev => {
+        const next = prev.map(q =>
+          q.id === walkinQueueId ? { ...q, status: 'Done' as const, completed_at: completedAt } : q
+        );
+        saveWalkinQueueCache(next, todayStr);
+        return next;
+      });
+      setNotifications(prev => [`Antrean walk-in selesai & kursi kapster kembali tersedia.`, ...prev]);
+      setNotificationsCount(n => n + 1);
+    }
+  };
+
+  // --- Walk-in Queue & Chair Status Handlers ---
+  const handleAddWalkin = async (input: {
+    customer_id: string;
+    guest_name: string | null;
+    preferred_therapist_id: string | null;
+    service_id: string | null;
+    notes: string | null;
+  }) => {
+    const todayStr = getJakartaTodayStr();
+    const nowIso = new Date().toISOString();
+    let nextNum = walkinQueue.length > 0 ? Math.max(...walkinQueue.map(q => q.queue_number)) + 1 : 1;
+
+    const cust = customers.find(c => c.id === input.customer_id);
+    const pref = therapists.find(t => t.id === input.preferred_therapist_id);
+    const svc = treatments.find(t => t.id === input.service_id);
+
+    const buildItem = (num: number): WalkinQueueItem => ({
+      id: crypto.randomUUID(),
+      queue_date: todayStr,
+      queue_number: num,
+      customer_id: input.customer_id || '00000000-0000-0000-0000-000000000000',
+      guest_name: input.guest_name,
+      customer_name: cust?.name,
+      preferred_therapist_id: input.preferred_therapist_id,
+      preferred_therapist_name: pref?.nama,
+      assigned_therapist_id: null,
+      service_id: input.service_id,
+      service_name: svc?.nama_layanan,
+      status: 'Waiting',
+      notes: input.notes,
+      started_at: null,
+      completed_at: null,
+      created_at: nowIso
+    });
+
+    if (isOnline) {
+      const { supabase } = await import('./lib/supabaseClient');
+      // Query authoritative latest queue_number for today so multi-device numbering never collides
+      const { data: latestRows } = await supabase
+        .from('walkin_queue')
+        .select('queue_number')
+        .eq('queue_date', todayStr)
+        .order('queue_number', { ascending: false })
+        .limit(1);
+
+      if (latestRows && latestRows.length > 0) {
+        nextNum = Math.max(nextNum, Number(latestRows[0].queue_number) + 1);
+      }
+
+      const newItem = buildItem(nextNum);
+      const { error } = await supabase.from('walkin_queue').insert({
+        id: newItem.id,
+        queue_date: newItem.queue_date,
+        queue_number: newItem.queue_number,
+        customer_id: newItem.customer_id,
+        guest_name: newItem.guest_name,
+        preferred_therapist_id: newItem.preferred_therapist_id,
+        assigned_therapist_id: null,
+        service_id: newItem.service_id,
+        status: 'Waiting',
+        notes: newItem.notes,
+        created_at: newItem.created_at
+      });
+
+      if (error) throw new Error(error.message);
+
+      setWalkinQueue(prev => {
+        const next = [...prev, newItem].sort((a, b) => a.queue_number - b.queue_number);
+        saveWalkinQueueCache(next, todayStr);
+        return next;
+      });
+      setNotifications(prev => [`Antrean #A${String(newItem.queue_number).padStart(2, '0')} ditambahkan ke papan walk-in.`, ...prev]);
+      setNotificationsCount(n => n + 1);
+      return;
+    }
+
+    // Offline local fallback
+    const localItem = buildItem(nextNum);
+    setWalkinQueue(prev => {
+      const next = [...prev, localItem].sort((a, b) => a.queue_number - b.queue_number);
+      saveWalkinQueueCache(next, todayStr);
+      return next;
+    });
+    setNotifications(prev => [`Antrean #A${String(localItem.queue_number).padStart(2, '0')} disimpan secara lokal (offline).`, ...prev]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleStartWalkinChair = async (item: WalkinQueueItem, therapistId: string) => {
+    const todayStr = getJakartaTodayStr();
+    const startedAt = new Date().toISOString();
+    const kapster = therapists.find(t => t.id === therapistId);
+
+    if (isOnline) {
+      const { supabase } = await import('./lib/supabaseClient');
+      const { error } = await supabase
+        .from('walkin_queue')
+        .update({
+          status: 'In Chair',
+          assigned_therapist_id: therapistId,
+          started_at: startedAt
+        })
+        .eq('id', item.id);
+      if (error) throw new Error(error.message);
+    }
+
+    setWalkinQueue(prev => {
+      const next = prev.map(q =>
+        q.id === item.id
+          ? {
+              ...q,
+              status: 'In Chair' as const,
+              assigned_therapist_id: therapistId,
+              assigned_therapist_name: kapster?.nama,
+              started_at: startedAt
+            }
+          : q
+      );
+      saveWalkinQueueCache(next, todayStr);
+      return next;
+    });
+
+    setNotifications(prev => [`Antrean #A${String(item.queue_number).padStart(2, '0')} naik ke kursi ${kapster?.nama || 'Kapster'}.`, ...prev]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleReturnWalkinToWaiting = async (item: WalkinQueueItem) => {
+    const todayStr = getJakartaTodayStr();
+    if (isOnline) {
+      const { supabase } = await import('./lib/supabaseClient');
+      const { error } = await supabase
+        .from('walkin_queue')
+        .update({
+          status: 'Waiting',
+          assigned_therapist_id: null,
+          started_at: null
+        })
+        .eq('id', item.id);
+      if (error) throw new Error(error.message);
+    }
+
+    setWalkinQueue(prev => {
+      const next = prev.map(q =>
+        q.id === item.id
+          ? {
+              ...q,
+              status: 'Waiting' as const,
+              assigned_therapist_id: null,
+              assigned_therapist_name: undefined,
+              started_at: null
+            }
+          : q
+      );
+      saveWalkinQueueCache(next, todayStr);
+      return next;
+    });
+  };
+
+  const handleCancelWalkin = async (queueId: string) => {
+    const todayStr = getJakartaTodayStr();
+    const completedAt = new Date().toISOString();
+    if (isOnline) {
+      const { supabase } = await import('./lib/supabaseClient');
+      const { error } = await supabase
+        .from('walkin_queue')
+        .update({ status: 'Cancelled', completed_at: completedAt })
+        .eq('id', queueId);
+      if (error) throw new Error(error.message);
+    }
+
+    setWalkinQueue(prev => {
+      const next = prev.map(q =>
+        q.id === queueId ? { ...q, status: 'Cancelled' as const, completed_at: completedAt } : q
+      );
+      saveWalkinQueueCache(next, todayStr);
+      return next;
+    });
+  };
+
+  const handleSettleWalkin = (item: WalkinQueueItem) => {
+    setPosDraft({
+      customerId: item.customer_id || '00000000-0000-0000-0000-000000000000',
+      treatmentId: item.service_id || '',
+      therapistId: item.assigned_therapist_id || item.preferred_therapist_id || '',
+      walkinQueueId: item.id
+    });
+    setCurrentTab('pos');
+    setNotifications(prev => [
+      `Antrean #A${String(item.queue_number).padStart(2, '0')} dipindahkan ke Terminal POS untuk pembayaran.`,
+      ...prev
+    ]);
+    setNotificationsCount(n => n + 1);
+  };
+
+  const handleCheckInAppointment = async (app: Appointment) => {
+    await updateAppointmentStatus(app, 'In Progress');
+    setNotifications(prev => [
+      `Tamu booking "${app.patientName}" check-in ke kursi ${app.therapistName}.`,
+      ...prev
+    ]);
+    setNotificationsCount(n => n + 1);
   };
 
   const handleAddTherapist = async (therapist: Therapist) => {
@@ -1372,6 +1682,7 @@ export default function App() {
     switch(currentTab) {
       case 'dashboard': return 'Dashboard';
       case 'pos': return 'POS Terminal';
+      case 'queue': return 'Antrean & Kursi';
       case 'customers': return 'Customer Database';
       case 'catalog': return 'Service Catalog';
       case 'appointments': return 'Board Jadwal Kapster';
@@ -1637,6 +1948,33 @@ export default function App() {
             )
           )}
  
+          {currentTab === 'queue' && (
+            <Suspense fallback={
+              <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
+                <div className="w-8 h-8 border-4 border-[#6F4E37] border-t-transparent rounded-full animate-spin mx-auto" />
+                <p className="text-xs text-[#6E5A4B] font-semibold">Memuat Papan Antrean &amp; Kursi...</p>
+              </div>
+            }>
+              <WalkinQueueView
+                queueItems={walkinQueue}
+                appointments={appointments}
+                therapists={therapists}
+                customers={customers}
+                treatments={treatments}
+                isOnline={isOnline}
+                onRefreshQueue={() => Promise.all([fetchWalkinQueue(), fetchAppointments()]).then(() => undefined)}
+                onAddWalkin={handleAddWalkin}
+                onStartWalkinChair={handleStartWalkinChair}
+                onReturnWalkinToWaiting={handleReturnWalkinToWaiting}
+                onCancelWalkin={handleCancelWalkin}
+                onSettleWalkin={handleSettleWalkin}
+                onCheckInAppointment={handleCheckInAppointment}
+                onSettleAppointment={handleSettleAppointment}
+                userRole={userRole}
+              />
+            </Suspense>
+          )}
+
           {currentTab === 'customers' && (
             <Suspense fallback={<CustomerDBSkeleton />}>
               <CustomerDBView 
@@ -1981,6 +2319,13 @@ export default function App() {
                   <span>Dashboard</span>
                 </button>
               )}
+              <button 
+                onClick={() => { setCurrentTab('queue'); setIsMobileMenuOpen(false); }}
+                className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'queue' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>Antrean &amp; Kursi</span>
+              </button>
               <button 
                 onClick={() => { setCurrentTab('catalog'); setIsMobileMenuOpen(false); }}
                 className={`flex items-center gap-3 p-3.5 border rounded-2xl ${currentTab === 'catalog' ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] font-bold' : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2]'}`}
