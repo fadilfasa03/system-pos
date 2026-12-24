@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { RefreshCw, Banknote, AlertCircle, Sparkles } from 'lucide-react';
+import { RefreshCw, Banknote, AlertCircle, ShoppingBag, Receipt } from 'lucide-react';
 import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
@@ -10,6 +10,7 @@ import ProductCatalog from './pos/ProductCatalog';
 import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
+import TransactionHistoryTab from './pos/TransactionHistoryTab';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -38,6 +39,7 @@ interface POSTerminalViewProps {
   isAuthReady: boolean;
   offlineQueue?: any[];
   isMobile?: boolean;
+  userRole?: string;
 }
 
 const MEANINGLESS_INPUTS = ['', '.', '-', 'test', 'xxx', 'asdf', '0', '00', 'n/a'];
@@ -62,7 +64,9 @@ export default function POSTerminalView({
   isAuthReady,
   offlineQueue = [],
   isMobile = false,
+  userRole = 'Kasir/Front Desk',
 }: POSTerminalViewProps) {
+  const [posSubTab, setPosSubTab] = useState<'kasir' | 'history'>('kasir');
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
     : 'd0000000-0000-0000-0000-000000000001';
@@ -386,6 +390,7 @@ export default function POSTerminalView({
   // Auto-fill draft transaction from appointment or walk-in queue chair
   useEffect(() => {
     if (preFilledCart) {
+      setPosSubTab('kasir');
       if (preFilledCart.treatmentId) {
         const treatment = treatments.find((t) => t.id === preFilledCart.treatmentId);
         if (treatment) {
@@ -906,6 +911,33 @@ export default function POSTerminalView({
     setShowVoidInput(false);
   };
 
+  const handleVoidCashInActiveShift = async (amount: number) => {
+    if (!activeShift?.id || !amount) return;
+    const startingCash = Number(activeShift.starting_cash) || 0;
+    const nextExpectedCash = Math.max(
+      startingCash,
+      (Number(activeShift.expected_cash) || startingCash) - amount
+    );
+    const updatedShift: CashShift = {
+      ...activeShift,
+      expected_cash: nextExpectedCash
+    };
+    setActiveShift(updatedShift);
+    await saveActiveShift(updatedShift);
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('../lib/supabaseClient');
+        await supabase
+          .from('cash_shifts')
+          .update({ expected_cash: nextExpectedCash })
+          .eq('id', activeShift.id);
+      } catch (err) {
+        console.warn('[VoidHistory] Failed to sync cash_shifts.expected_cash:', err);
+      }
+    }
+  };
+
   const handleVoidTransaction = async () => {
     if (!lastTransactionId || !voidReason.trim()) return;
     setIsVoiding(true);
@@ -957,96 +989,9 @@ export default function POSTerminalView({
     }
   };
 
-  // Loading state
-  if (isShiftLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center h-full bg-[#F2E7D8]">
-        <div className="flex flex-col items-center gap-3 text-[#6E5A4B]">
-          <RefreshCw className="w-7 h-7 animate-spin text-[#6F4E37]" />
-          <p className="text-xs font-bold text-[#141414]">Memuat sesi shift...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Shift Gatekeeper
-  if (!activeShift) {
-    return (
-      <div className="flex-1 flex flex-col items-center justify-center p-6 h-full max-w-[1280px] mx-auto w-full font-sans bg-[#F2E7D8]">
-        <div className="max-w-md w-full bg-[#FCF9F4] p-8 rounded-3xl shadow-premium-lg border border-[#DFCEB8] text-center space-y-6">
-          <div className="w-16 h-16 bg-[#6F4E37] rounded-2xl flex items-center justify-center mx-auto text-[#FCF9F4] mb-2 shadow-[0_8px_24px_rgba(111,78,55,0.28)] border border-[#6F4E37]/20">
-            <Banknote className="w-7 h-7" />
-          </div>
-          <div>
-            <h2 className="text-lg font-extrabold text-[#141414] font-display">Buka Shift Kasir</h2>
-            <p className="text-xs text-[#6E5A4B] font-medium leading-relaxed mt-2">
-              Deklarasikan identitas kasir bertugas dan saldo kas awal laci sebelum melayani transaksi penjualan.
-            </p>
-          </div>
-
-          {/* Cashier Name Input */}
-          <div className="space-y-2 text-left">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#4A3323]">
-              Nama Lengkap Kasir/Operator <span className="text-red-600">*</span>
-            </label>
-            <input
-              type="text"
-              id="operator-name-input"
-              value={operatorNameInput}
-              onChange={(e) => setOperatorNameInput(e.target.value)}
-              placeholder="Masukkan nama operator..."
-              className={`w-full bg-[#FAF5EE] border rounded-xl py-3.5 px-4 text-xs font-semibold text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] focus:ring-2 focus:ring-[rgba(111,78,55,0.18)] transition-all ${
-                operatorNameInput.length > 0 && !isOperatorNameValid
-                  ? 'border-red-500'
-                  : 'border-[#DFCEB8]'
-              }`}
-            />
-            {operatorNameInput.length > 0 && !isOperatorNameValid && (
-              <p className="text-[10px] text-red-600 font-semibold flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> Nama minimal 3 karakter.
-              </p>
-            )}
-          </div>
-
-          {/* Saldo Awal Kas Input */}
-          <div className="space-y-2 text-left">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-[#4A3323]">Saldo Awal Kas Laci</label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E5A4B]">Rp</span>
-              <input
-                type="number"
-                id="starting-cash-input"
-                value={startingCashInput}
-                onChange={(e) => setStartingCashInput(e.target.value)}
-                placeholder="0"
-                className="w-full bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] focus:ring-2 focus:ring-[rgba(111,78,55,0.18)] transition-all"
-              />
-            </div>
-          </div>
-
-          <button
-            onClick={handleOpenShift}
-            disabled={!isOpenShiftReady}
-            id="open-shift-btn"
-            className="w-full bg-[#6F4E37] text-[#FCF9F4] font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-[#583C29] shadow-[0_4px_20px_rgba(111,78,55,0.32)] hover:shadow-[0_6px_28px_rgba(111,78,55,0.42)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
-          >
-            Buka Shift &amp; Jualan
-          </button>
-
-          {!isOpenShiftReady && (
-            <p className="text-[9px] text-red-600 font-bold uppercase tracking-wider -mt-3">
-              {!isOperatorNameValid ? 'Lengkapi nama operator kasir.' : 'Saldo laci wajib dideklarasikan.'}
-            </p>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex-1 flex flex-col lg:flex-row gap-6 h-full max-w-[1280px] mx-auto w-full overflow-hidden bg-[#F2E7D8] font-sans relative" id="pos-terminal-view">
-      
-      {/* Print stylesheet */}
+    <div className="flex-1 flex flex-col gap-4 h-full min-h-[560px] max-w-[1280px] mx-auto w-full overflow-hidden bg-[#F2E7D8] font-sans relative" id="pos-terminal-view">
+      {/* Print stylesheet (mounted across Kasir & Riwayat Transaksi for thermal reprint) */}
       <style dangerouslySetInnerHTML={{
         __html: `
         @media print {
@@ -1089,31 +1034,167 @@ export default function POSTerminalView({
         }
       `}} />
 
-      {/* Hidden File Upload Capturer */}
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileChange}
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-      />
+      {/* Sub-tab Navigation Bar: Kasir POS | Riwayat Transaksi */}
+      <div className="flex flex-wrap items-center justify-between gap-3 flex-shrink-0 no-print">
+        <div className="inline-flex items-center gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8] shadow-xs">
+          <button
+            type="button"
+            id="pos-subtab-kasir"
+            onClick={() => setPosSubTab('kasir')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              posSubTab === 'kasir'
+                ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
+            }`}
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>Kasir POS</span>
+          </button>
+          <button
+            type="button"
+            id="pos-subtab-history"
+            onClick={() => setPosSubTab('history')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+              posSubTab === 'history'
+                ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            <span>Riwayat Transaksi</span>
+          </button>
+        </div>
 
-      {/* LEFT COLUMN: Product / Service Catalog */}
-      <div className="flex-1 overflow-y-auto">
-        <ProductCatalog
-          filteredTreatments={filteredTreatments}
-          cart={cart}
-          addToCart={addToCart}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
-        />
+        <div className="text-[11px] font-semibold text-[#6E5A4B] flex items-center gap-2">
+          {activeShift ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FCF9F4] border border-[#DFCEB8] text-[#4A3323]">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              Shift Aktif: <strong className="text-[#141414]">{activeShift.operator_name || currentUser?.nama_lengkap || 'Kasir'}</strong>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FAF5EE] border border-[#DFCEB8] text-[#6E5A4B]">
+              <span className="w-2 h-2 rounded-full bg-amber-500" />
+              Shift Kasir Belum Dibuka
+            </span>
+          )}
+        </div>
       </div>
+
+      {posSubTab === 'history' ? (
+        <TransactionHistoryTab
+          isOnline={isOnline}
+          userRole={userRole}
+          activeShift={activeShift}
+          currentUser={currentUser}
+          offlineQueue={offlineQueue}
+          treatments={treatments}
+          therapists={therapists}
+          customers={customers}
+          onVoidCashInActiveShift={handleVoidCashInActiveShift}
+        />
+      ) : isShiftLoading ? (
+        <div className="flex-1 flex items-center justify-center bg-[#F2E7D8]">
+          <div className="flex flex-col items-center gap-3 text-[#6E5A4B]">
+            <RefreshCw className="w-7 h-7 animate-spin text-[#6F4E37]" />
+            <p className="text-xs font-bold text-[#141414]">Memuat sesi shift...</p>
+          </div>
+        </div>
+      ) : !activeShift ? (
+        <div className="flex-1 flex flex-col items-center justify-center p-6 w-full font-sans bg-[#F2E7D8]">
+          <div className="max-w-md w-full bg-[#FCF9F4] p-8 rounded-3xl shadow-premium-lg border border-[#DFCEB8] text-center space-y-6">
+            <div className="w-16 h-16 bg-[#6F4E37] rounded-2xl flex items-center justify-center mx-auto text-[#FCF9F4] mb-2 shadow-[0_8px_24px_rgba(111,78,55,0.28)] border border-[#6F4E37]/20">
+              <Banknote className="w-7 h-7" />
+            </div>
+            <div>
+              <h2 className="text-lg font-extrabold text-[#141414] font-display">Buka Shift Kasir</h2>
+              <p className="text-xs text-[#6E5A4B] font-medium leading-relaxed mt-2">
+                Deklarasikan identitas kasir bertugas dan saldo kas awal laci sebelum melayani transaksi penjualan.
+              </p>
+            </div>
+
+            {/* Cashier Name Input */}
+            <div className="space-y-2 text-left">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[#4A3323]">
+                Nama Lengkap Kasir/Operator <span className="text-red-600">*</span>
+              </label>
+              <input
+                type="text"
+                id="operator-name-input"
+                value={operatorNameInput}
+                onChange={(e) => setOperatorNameInput(e.target.value)}
+                placeholder="Masukkan nama operator..."
+                className={`w-full bg-[#FAF5EE] border rounded-xl py-3.5 px-4 text-xs font-semibold text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] focus:ring-2 focus:ring-[rgba(111,78,55,0.18)] transition-all ${
+                  operatorNameInput.length > 0 && !isOperatorNameValid
+                    ? 'border-red-500'
+                    : 'border-[#DFCEB8]'
+                }`}
+              />
+              {operatorNameInput.length > 0 && !isOperatorNameValid && (
+                <p className="text-[10px] text-red-600 font-semibold flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5" /> Nama minimal 3 karakter.
+                </p>
+              )}
+            </div>
+
+            {/* Saldo Awal Kas Input */}
+            <div className="space-y-2 text-left">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[#4A3323]">Saldo Awal Kas Laci</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E5A4B]">Rp</span>
+                <input
+                  type="number"
+                  id="starting-cash-input"
+                  value={startingCashInput}
+                  onChange={(e) => setStartingCashInput(e.target.value)}
+                  placeholder="0"
+                  className="w-full bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-3.5 pl-10 pr-4 text-xs font-mono text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] focus:ring-2 focus:ring-[rgba(111,78,55,0.18)] transition-all"
+                />
+              </div>
+            </div>
+
+            <button
+              onClick={handleOpenShift}
+              disabled={!isOpenShiftReady}
+              id="open-shift-btn"
+              className="w-full bg-[#6F4E37] text-[#FCF9F4] font-bold uppercase tracking-wider text-xs py-3.5 rounded-full hover:bg-[#583C29] shadow-[0_4px_20px_rgba(111,78,55,0.32)] hover:shadow-[0_6px_28px_rgba(111,78,55,0.42)] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:translate-y-0 cursor-pointer"
+            >
+              Buka Shift &amp; Jualan
+            </button>
+
+            {!isOpenShiftReady && (
+              <p className="text-[9px] text-red-600 font-bold uppercase tracking-wider -mt-3">
+                {!isOperatorNameValid ? 'Lengkapi nama operator kasir.' : 'Saldo laci wajib dideklarasikan.'}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 flex flex-col lg:flex-row gap-6 min-h-0 overflow-hidden relative">
+          {/* Hidden File Upload Capturer */}
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+          />
+
+          {/* LEFT COLUMN: Product / Service Catalog */}
+          <div className="flex-1 overflow-y-auto">
+            <ProductCatalog
+              filteredTreatments={filteredTreatments}
+              cart={cart}
+              addToCart={addToCart}
+              searchTerm={searchTerm}
+              setSearchTerm={setSearchTerm}
+              onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
+            />
+          </div>
 
       {/* RIGHT COLUMN: Cart Panel (Statis di desktop, Bottom Sheet di mobile) */}
       {!isMobile ? (
-        <div className="w-[380px] lg:w-[420px] flex-shrink-0">
+        <div className="w-[380px] lg:w-[420px] flex-shrink-0 h-full min-h-0">
           <CartPanel
             cart={cart}
             removeFromCart={removeFromCart}
@@ -1301,6 +1382,8 @@ export default function POSTerminalView({
               </button>
             </div>
           </div>
+        </div>
+      )}
         </div>
       )}
     </div>

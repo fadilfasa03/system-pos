@@ -80,10 +80,10 @@ export default function CartPanel({
   };
 
   return (
-    <aside className="w-full flex-shrink-0 flex flex-col h-full lg:h-[calc(100vh-140px)] bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-md overflow-hidden font-sans">
+    <aside className="w-full flex-shrink-0 flex flex-col h-full bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-md overflow-y-auto font-sans">
       
       {/* Customer Header Selector */}
-      <div className="p-4 border-b border-[#DFCEB8] bg-[#FAF5EE] space-y-3">
+      <div className="p-4 border-b border-[#DFCEB8] bg-[#FAF5EE] space-y-3 flex-shrink-0">
         {CHECKOUT_V2_ENABLED ? (
           <div className="p-3 bg-[#F2E7D8] border border-[#DFCEB8] rounded-xl flex items-start gap-2.5">
             <Info className="w-4 h-4 text-[#6F4E37] mt-0.5 flex-shrink-0" />
@@ -139,7 +139,7 @@ export default function CartPanel({
       </div>
 
       {/* Cart Items List */}
-      <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
+      <div className="flex-1 min-h-[84px] overflow-y-auto p-4 flex flex-col gap-3">
         {cart.length > 0 ? (
           cart.map((item) => (
             <div key={item.treatment.id} className="flex justify-between items-start border-b border-[#E8D8C3] pb-3">
@@ -179,7 +179,7 @@ export default function CartPanel({
       </div>
 
       {/* Pricing Summary */}
-      <div className="p-4 bg-[#FAF5EE] border-t border-[#DFCEB8] space-y-2 text-xs font-semibold">
+      <div className="p-4 bg-[#FAF5EE] border-t border-[#DFCEB8] space-y-2 text-xs font-semibold flex-shrink-0">
         <div className="flex justify-between items-center gap-2">
           <span className="text-[#7A6758] font-normal truncate">Subtotal</span>
           <span className="font-bold font-mono text-[#141414] whitespace-nowrap text-right flex-shrink-0">
@@ -323,7 +323,7 @@ export default function CartPanel({
       )}
 
       {/* Checkout Execution Button */}
-      <div className="p-4 pt-3 bg-[#FCF9F4]">
+      <div className="p-4 pt-3 bg-[#FCF9F4] flex-shrink-0">
         <button
           type="button"
           onClick={handleCheckout}

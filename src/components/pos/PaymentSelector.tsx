@@ -20,7 +20,7 @@ export default function PaymentSelector({
   ];
 
   return (
-    <div className="border-t border-[#DFCEB8] bg-[#FAF5EE] font-sans">
+    <div className="border-t border-[#DFCEB8] bg-[#FAF5EE] font-sans flex-shrink-0">
       <div className="px-4 pt-3 pb-1">
         <p className="text-[10px] font-bold uppercase tracking-widest text-[#6E5A4B]">Metode Pembayaran</p>
       </div>

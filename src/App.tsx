@@ -1932,6 +1932,7 @@ export default function App() {
                 currentUser={currentUser}
                 isAuthReady={isAuthReady}
                 offlineQueue={offlineQueue}
+                userRole={userRole}
               />
             ) : (
               <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-8 text-center space-y-4 max-w-lg mx-auto shadow-sm">
