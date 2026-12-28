@@ -1446,14 +1446,14 @@ export default function App() {
   };
 
   const handleAddAppointment = async (app: Appointment) => {
-    // Build target ISO timestamp in Asia/Jakarta (+07:00) so 11:00 WIB stays 11:00 WIB after reload
+    // Build target ISO timestamp in Asia/Jakarta (+07:00) using selected booking date if provided
     const todayStr = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Jakarta',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
     }).format(new Date());
-    const appointmentTs = `${todayStr}T${app.startTime}:00+07:00`;
+    const appointmentTs = app.appointment_ts || `${todayStr}T${app.startTime}:00+07:00`;
 
     const dbPayload = {
       id: app.id,
@@ -1464,6 +1464,12 @@ export default function App() {
       status: app.status || 'Scheduled'
     };
 
+    const hydratedApp: Appointment = {
+      ...app,
+      customer_id: dbPayload.customer_id,
+      appointment_ts: appointmentTs
+    };
+
     if (isOnline) {
       try {
         const { supabase } = await import('./lib/supabaseClient');
@@ -1472,6 +1478,7 @@ export default function App() {
         // Auto-recover if customer_id is stale in local cache (FK 23503)
         if (error && error.code === '23503' && error.message?.includes('appointments_customer_id_fkey')) {
           dbPayload.customer_id = '00000000-0000-0000-0000-000000000000';
+          hydratedApp.customer_id = dbPayload.customer_id;
           const retry = await supabase.from('appointments').insert(dbPayload);
           error = retry.error;
         }
@@ -1482,10 +1489,10 @@ export default function App() {
 
         const db = await openSecureDB();
         const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
-        await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put({ ...app, customer_id: dbPayload.customer_id });
+        await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put(hydratedApp);
         await tx.done;
 
-        setAppointments(prev => [...prev, { ...app, customer_id: dbPayload.customer_id }]);
+        setAppointments(prev => [...prev, hydratedApp]);
         setNotifications(prev => [`Jadwal booking baru untuk "${app.patientName}" berhasil disimpan ke Supabase.`, ...prev]);
         setNotificationsCount(n => n + 1);
         return;
@@ -1505,10 +1512,10 @@ export default function App() {
       // Offline fallback: save to local cache & encrypted queue
       const db = await openSecureDB();
       const tx = db.transaction('LOCAL_APPOINTMENT_CACHE', 'readwrite');
-      await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put(app);
+      await tx.objectStore('LOCAL_APPOINTMENT_CACHE').put(hydratedApp);
       await tx.done;
 
-      setAppointments(prev => [...prev, app]);
+      setAppointments(prev => [...prev, hydratedApp]);
 
       await safeAddToQueue({ type: 'CREATE_APPOINTMENT', payload: dbPayload });
       await loadQueueCounts();

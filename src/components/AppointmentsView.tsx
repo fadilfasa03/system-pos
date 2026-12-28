@@ -28,6 +28,70 @@ interface AppointmentsViewProps {
 // Default seed kapsters for offline/demo mode (replaced by DB data in production)
 const DEFAULT_THERAPISTS: Therapist[] = [];
 
+function getJakartaDateStr(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(date);
+}
+
+function shiftDateStr(dateStr: string, deltaDays: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays, 12, 0, 0));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function getAppointmentDateStr(app: Appointment, fallbackDateStr: string): string {
+  if (!app.appointment_ts) return fallbackDateStr;
+  const parsed = new Date(app.appointment_ts);
+  if (Number.isNaN(parsed.getTime())) return fallbackDateStr;
+  return getJakartaDateStr(parsed);
+}
+
+function formatDateBadge(dateStr: string, todayStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 12, 0, 0));
+  const formatted = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  }).format(dt);
+
+  if (dateStr === todayStr) return `Hari ini, ${formatted}`;
+  if (dateStr === shiftDateStr(todayStr, 1)) return `Besok, ${formatted}`;
+  if (dateStr === shiftDateStr(todayStr, -1)) return `Kemarin, ${formatted}`;
+  return formatted;
+}
+
+function formatShortDay(dateStr: string): { weekday: string; dayNum: string; monthShort: string } {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 12, 0, 0));
+  const weekday = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', weekday: 'short' }).format(dt);
+  const monthShort = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', month: 'short' }).format(dt);
+  return { weekday, dayNum: String(d), monthShort };
+}
+
+function getWeekDateStrs(anchorDateStr: string): string[] {
+  const [y, m, d] = anchorDateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1, 12, 0, 0));
+  const dayOfWeek = dt.getUTCDay(); // 0=Sun..6=Sat
+  const offsetToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const mondayStr = shiftDateStr(anchorDateStr, offsetToMonday);
+  return Array.from({ length: 7 }, (_, i) => shiftDateStr(mondayStr, i));
+}
+
+function formatWeekRangeLabel(weekDates: string[]): string {
+  if (weekDates.length < 7) return '';
+  const start = formatShortDay(weekDates[0]);
+  const end = formatShortDay(weekDates[6]);
+  const endYear = weekDates[6].slice(0, 4);
+  return `${start.dayNum} ${start.monthShort} – ${end.dayNum} ${end.monthShort} ${endYear}`;
+}
+
 // Soft warm-cream barbershop category colors for light cards
 const getPastelColor = (category: string) => {
   const cat = category ? category.toLowerCase() : '';
@@ -76,9 +140,10 @@ export default function AppointmentsView({
   therapistList,
   userRole
 }: AppointmentsViewProps) {
-  const [selectedDate] = useState('Hari ini, 24 Okt 2023');
+  const todayStr = useMemo(() => getJakartaDateStr(), []);
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(() => getJakartaDateStr());
   const [viewMode, setViewMode] = useState<'Hari' | 'Minggu'>('Hari');
-  const [activeTooltip, setActiveTooltip] = useState<string | null>('siti-conflict'); 
+  const [activeTooltip, setActiveTooltip] = useState<string | null>(null); 
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedAppIdForAction, setSelectedAppIdForAction] = useState<string | null>(null);
   const [isSavingBooking, setIsSavingBooking] = useState(false);
@@ -86,6 +151,17 @@ export default function AppointmentsView({
 
   const [isMobile, setIsMobile] = useState(typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   const [selectedTherapistId, setSelectedTherapistId] = useState<string>('ALL');
+
+  const weekDates = useMemo(() => getWeekDateStrs(selectedDateStr), [selectedDateStr]);
+  const headerDateLabel = useMemo(
+    () => (viewMode === 'Minggu' ? formatWeekRangeLabel(weekDates) : formatDateBadge(selectedDateStr, todayStr)),
+    [viewMode, weekDates, selectedDateStr, todayStr]
+  );
+
+  const handleStepDate = (direction: -1 | 1) => {
+    const stepDays = viewMode === 'Minggu' ? 7 * direction : direction;
+    setSelectedDateStr((prev) => shiftDateStr(prev, stepDays));
+  };
 
   React.useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -106,6 +182,7 @@ export default function AppointmentsView({
     customerName: '',
     therapistId: '',
     therapistName: '',
+    bookingDate: getJakartaDateStr(),
     timeSlot: '11:00',
     treatmentId: '',
     notes: ''
@@ -132,11 +209,11 @@ export default function AppointmentsView({
     '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'
   ];
 
-  const dynamicAppointments = useMemo(() => {
-    const customList = appointments.map((app, index) => {
+  const allMappedAppointments = useMemo(() => {
+    return appointments.map((app, index) => {
       const hourIndex = hours.indexOf(app.startTime);
       const calculatedTop = hourIndex !== -1 ? (hourIndex * 80) + 40 : 400 + (index * 60);
-      
+
       let durationInMins = 30;
       if (app.startTime && app.endTime) {
         const [sh, sm] = app.startTime.split(':').map(Number);
@@ -147,14 +224,17 @@ export default function AppointmentsView({
 
       const treatment = treatments.find(t => t.id === app.service_id);
       const category = treatment?.kategori || '';
+      const dateStr = getAppointmentDateStr(app, todayStr);
 
       return {
         id: app.id || `custom-${index}`,
+        dateStr,
         customerName: app.patientName,
         therapistId: app.therapist_id,
         therapistName: app.therapistName,
         treatmentName: app.label,
         timeSlot: app.startTime,
+        endTime: app.endTime,
         duration: durationInMins,
         top: calculatedTop,
         height: 64,
@@ -164,13 +244,17 @@ export default function AppointmentsView({
         category: category
       };
     });
+  }, [appointments, treatments, todayStr]);
 
-    return customList;
-  }, [appointments, treatments]);
+  const dynamicAppointments = useMemo(
+    () => allMappedAppointments.filter((app) => app.dateStr === selectedDateStr),
+    [allMappedAppointments, selectedDateStr]
+  );
 
   const conflictDetection = useMemo(() => {
     const selectedSlot = formData.timeSlot;
     const selectedTherapist = formData.therapistId;
+    const targetDate = formData.bookingDate || selectedDateStr;
 
     if (!selectedSlot || !selectedTherapist) {
       return { isConflict: false, reason: '' };
@@ -186,7 +270,8 @@ export default function AppointmentsView({
     const duration = selectedTreatment?.duration || 30;
     const targetEnd = targetStart + duration;
 
-    for (const app of dynamicAppointments) {
+    for (const app of allMappedAppointments) {
+      if (app.dateStr !== targetDate) continue;
       if (app.status === 'Cancelled' || app.status === 'Done') continue;
       if (app.therapistId === selectedTherapist) {
         const appStart = timeToMins(app.timeSlot);
@@ -203,7 +288,7 @@ export default function AppointmentsView({
     }
 
     return { isConflict: false, reason: '' };
-  }, [formData, dynamicAppointments, activeTherapists]);
+  }, [formData, allMappedAppointments, selectedDateStr, activeTherapists, activeTreatments]);
 
   const missingBookingFields = useMemo(() => {
     const missing: string[] = [];
@@ -242,6 +327,7 @@ export default function AppointmentsView({
     const endM = totalMinutes % 60;
     const endStr = `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
 
+    const bookingDate = formData.bookingDate || selectedDateStr || todayStr;
     const newApp: Appointment = {
       id: crypto.randomUUID(),
       customer_id: customerId,
@@ -253,7 +339,8 @@ export default function AppointmentsView({
       endTime: endStr,
       label: treatmentName,
       status: 'Scheduled',
-      notes: formData.notes
+      notes: formData.notes,
+      appointment_ts: `${bookingDate}T${formData.timeSlot}:00+07:00`
     };
 
     try {
@@ -263,6 +350,7 @@ export default function AppointmentsView({
         await onAddAppointment(newApp);
       }
 
+      setSelectedDateStr(bookingDate);
       setIsDrawerOpen(false);
       const defaultTherapist = activeTherapists[0];
       setFormData({
@@ -270,6 +358,7 @@ export default function AppointmentsView({
         customerName: '',
         therapistId: defaultTherapist?.id ?? '',
         therapistName: defaultTherapist?.nama ?? '',
+        bookingDate,
         timeSlot: '13:00',
         treatmentId: '',
         notes: ''
@@ -295,20 +384,46 @@ export default function AppointmentsView({
           <div className="flex items-center gap-1 bg-[#FAF5EE] px-1.5 py-1 rounded-xl border border-[#DFCEB8]">
             <button
               type="button"
-              aria-label="Hari sebelumnya"
+              onClick={() => handleStepDate(-1)}
+              aria-label={viewMode === 'Minggu' ? 'Minggu sebelumnya' : 'Hari sebelumnya'}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-[#E8D8C3] rounded-lg transition-colors cursor-pointer text-[#6E5A4B]"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="font-bold text-sm text-[#141414] px-2 font-mono whitespace-nowrap">{selectedDate}</span>
+            <div className="relative flex items-center">
+              <span className="font-bold text-sm text-[#141414] px-2 font-mono whitespace-nowrap">
+                {headerDateLabel}
+              </span>
+              <input
+                type="date"
+                aria-label="Pilih tanggal jadwal"
+                value={selectedDateStr}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDateStr(e.target.value);
+                }}
+                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                title="Klik untuk pilih tanggal"
+              />
+            </div>
             <button
               type="button"
-              aria-label="Hari berikutnya"
+              onClick={() => handleStepDate(1)}
+              aria-label={viewMode === 'Minggu' ? 'Minggu berikutnya' : 'Hari berikutnya'}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-[#E8D8C3] rounded-lg transition-colors cursor-pointer text-[#6E5A4B]"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+
+          {selectedDateStr !== todayStr && (
+            <button
+              type="button"
+              onClick={() => setSelectedDateStr(todayStr)}
+              className="min-h-[44px] px-3.5 py-2 bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#E8D8C3] rounded-xl text-sm font-bold transition-colors cursor-pointer"
+            >
+              Hari Ini
+            </button>
+          )}
 
           <div className="flex gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8]">
             <button 
@@ -339,6 +454,7 @@ export default function AppointmentsView({
             type="button"
             onClick={() => {
               setBookingError(null);
+              setFormData(prev => ({ ...prev, bookingDate: selectedDateStr }));
               setIsDrawerOpen(true);
             }}
             className="min-h-[44px] bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-2 text-sm shadow-premium-sm cursor-pointer ml-auto lg:ml-0"
@@ -361,6 +477,112 @@ export default function AppointmentsView({
               Tidak ada kapster aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet atau tambahkan kapster di menu Manajemen Staf &amp; Kapster.
             </p>
           </div>
+        </div>
+      ) : viewMode === 'Minggu' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 @[1024px]:grid-cols-3 xl:grid-cols-4 gap-4">
+          {weekDates.map((dayStr) => {
+            const { weekday, dayNum, monthShort } = formatShortDay(dayStr);
+            const isToday = dayStr === todayStr;
+            const isSelected = dayStr === selectedDateStr;
+            const dayApps = allMappedAppointments
+              .filter((a) => a.dateStr === dayStr)
+              .sort((a, b) => a.timeSlot.localeCompare(b.timeSlot));
+
+            return (
+              <div
+                key={dayStr}
+                className={`bg-[#FCF9F4] border rounded-2xl p-4 shadow-premium-sm flex flex-col justify-between min-h-[220px] ${
+                  isToday
+                    ? 'border-[#6F4E37] ring-1 ring-[#6F4E37]/20'
+                    : isSelected
+                      ? 'border-[#8B6347]'
+                      : 'border-[#DFCEB8]'
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#DFCEB8]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDateStr(dayStr);
+                        setViewMode('Hari');
+                      }}
+                      className="text-left group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B]">
+                          {weekday}
+                        </span>
+                        {isToday && (
+                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#6F4E37] text-[#FCF9F4]">
+                            Hari Ini
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-base font-extrabold text-[#141414] group-hover:text-[#6F4E37] transition-colors font-mono">
+                        {dayNum} {monthShort}
+                      </span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-md bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
+                        {dayApps.filter((a) => a.status !== 'Cancelled').length}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Tambah booking tanggal ${dayNum} ${monthShort}`}
+                        onClick={() => {
+                          setBookingError(null);
+                          setFormData((prev) => ({ ...prev, bookingDate: dayStr }));
+                          setIsDrawerOpen(true);
+                        }}
+                        className="min-w-[36px] min-h-[36px] rounded-lg bg-[#FAF5EE] border border-[#DFCEB8] text-[#6F4E37] hover:bg-[#6F4E37] hover:text-[#FCF9F4] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {dayApps.length > 0 ? (
+                    <div className="space-y-2">
+                      {dayApps.map((app) => {
+                        const catStyle = getPastelColor(app.category);
+                        return (
+                          <button
+                            key={app.id}
+                            type="button"
+                            onClick={() => setSelectedAppIdForAction(app.id)}
+                            className={`w-full text-left p-2.5 rounded-xl border border-l-[3px] transition-all hover:shadow-sm cursor-pointer ${catStyle.bg} ${catStyle.border} ${catStyle.borderLeft} ${
+                              app.status === 'Cancelled' ? 'opacity-55 line-through' : ''
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold font-mono text-[#6F4E37]">
+                                {app.timeSlot}{app.endTime ? ` – ${app.endTime}` : ''}
+                              </span>
+                              <span className="text-[11px] font-bold text-[#4A3323] truncate">
+                                {app.therapistName}
+                              </span>
+                            </div>
+                            <p className="text-sm font-bold text-[#141414] truncate mt-0.5">
+                              {app.treatmentName}
+                            </p>
+                            <p className="text-xs font-medium text-[#6E5A4B] truncate">
+                              {app.customerName}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[#9C8B7A] py-6 text-center">
+                      Belum ada jadwal
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : isMobile ? (
         <div className="space-y-4">
@@ -436,6 +658,7 @@ export default function AppointmentsView({
                           setBookingError(null);
                           setFormData(prev => ({
                             ...prev,
+                            bookingDate: selectedDateStr,
                             timeSlot: hour,
                             therapistId: targetTherapist?.id || '',
                             therapistName: targetTherapist?.nama || ''
@@ -686,6 +909,21 @@ export default function AppointmentsView({
                   </select>
                 </div>
 
+                {/* Booking Date Picker */}
+                <div className="space-y-1.5">
+                  <label htmlFor="booking-date-input" className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">
+                    Tanggal Booking *
+                  </label>
+                  <input
+                    id="booking-date-input"
+                    type="date"
+                    required
+                    value={formData.bookingDate}
+                    onChange={(e) => setFormData((p) => ({ ...p, bookingDate: e.target.value || todayStr }))}
+                    className="w-full min-h-[48px] px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-base font-semibold text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
+                  />
+                </div>
+
                 {/* Time Slot Picker */}
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">Jam Layanan (Mulai) *</label>
@@ -755,7 +993,7 @@ export default function AppointmentsView({
 
       {/* Detail Action Modal for Appointments */}
       {selectedAppIdForAction && (() => {
-        const app = dynamicAppointments.find(a => a.id === selectedAppIdForAction);
+        const app = allMappedAppointments.find(a => a.id === selectedAppIdForAction);
         const rawApp = appointments.find(a => a.id === selectedAppIdForAction);
         if (!app) return null;
 
@@ -796,6 +1034,10 @@ export default function AppointmentsView({
                 <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
                   <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Kapster Melayani</span>
                   <span className="font-bold text-[#141414] text-base text-right">{app.therapistName}</span>
+                </div>
+                <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
+                  <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Tanggal</span>
+                  <span className="font-bold text-[#141414] text-base text-right">{formatDateBadge(app.dateStr, todayStr)}</span>
                 </div>
                 <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
                   <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Jam Booking</span>

@@ -297,7 +297,8 @@ async function backgroundSyncFlush() {
         }));
 
       } else if (mut.type === 'CREATE_SERVICE') {
-        // Upsert service baru ke tabel services
+        // Upsert service/retail item baru ke tabel services
+        const isRetail = mut.payload.item_type === 'retail';
         response = await fetch(`${supabaseUrl}/rest/v1/services`, {
           method: 'POST',
           headers: {
@@ -309,6 +310,11 @@ async function backgroundSyncFlush() {
             nama_layanan: mut.payload.nama_layanan,
             kategori: mut.payload.kategori,
             harga_jual: mut.payload.harga_jual,
+            duration_minutes: isRetail ? 0 : (Number(mut.payload.duration_minutes) || 30),
+            item_type: isRetail ? 'retail' : 'service',
+            stock_qty: isRetail ? Math.max(0, Number(mut.payload.stock_qty) || 0) : null,
+            min_stock_alert: Math.max(0, Number(mut.payload.min_stock_alert ?? 5)),
+            sku: mut.payload.sku || null,
             description: mut.payload.description || null,
             available_offline: Boolean(mut.payload.available_offline ?? true),
             is_active: Boolean(mut.payload.is_active ?? true)
@@ -319,6 +325,39 @@ async function backgroundSyncFlush() {
           const errBody = await response.text().catch(() => response.statusText);
           console.error(`Service Worker Sync: CREATE_SERVICE failed on Supabase REST API with status ${response.status}. Error details:`, errBody);
           throw new Error(`Service upsert failed [${response.status}]: ${errBody}`);
+        }
+
+      } else if (mut.type === 'UPDATE_SERVICE') {
+        const isRetail = mut.payload.item_type === 'retail';
+        const updatePayload = {
+          nama_layanan: mut.payload.nama_layanan,
+          kategori: mut.payload.kategori,
+          harga_jual: mut.payload.harga_jual,
+          duration_minutes: isRetail ? 0 : (Number(mut.payload.duration_minutes) || 30),
+          item_type: isRetail ? 'retail' : 'service',
+          min_stock_alert: Math.max(0, Number(mut.payload.min_stock_alert ?? 5)),
+          sku: mut.payload.sku || null,
+          description: mut.payload.description || null,
+          updated_at: new Date().toISOString()
+        };
+        if (isRetail && mut.payload.stock_qty !== undefined && mut.payload.stock_qty !== null) {
+          updatePayload.stock_qty = Math.max(0, Number(mut.payload.stock_qty));
+        } else if (!isRetail) {
+          updatePayload.stock_qty = null;
+        }
+        response = await fetch(`${supabaseUrl}/rest/v1/services?id=eq.${mut.payload.id}`, {
+          method: 'PATCH',
+          headers: {
+            ...headers,
+            'Prefer': 'return=representation'
+          },
+          body: JSON.stringify(updatePayload)
+        });
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => response.statusText);
+          console.error(`Service Worker Sync: UPDATE_SERVICE failed on Supabase REST API with status ${response.status}. Error details:`, errBody);
+          throw new Error(`Service update failed [${response.status}]: ${errBody}`);
         }
 
       } else if (mut.type === 'CREATE_CASH_SHIFT') {

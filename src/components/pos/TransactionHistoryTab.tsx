@@ -28,6 +28,7 @@ interface HistoryTxItem {
   nama_layanan: string;
   price_at_sale: number;
   quantity: number;
+  item_type: 'service' | 'retail';
 }
 
 interface HistoryTransaction {
@@ -133,6 +134,7 @@ export default function TransactionHistoryTab({
     }
   }, [preset, activeShift?.id]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [itemTypeFilter, setItemTypeFilter] = useState<'ALL' | 'service' | 'retail'>('ALL');
   const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -200,7 +202,7 @@ export default function TransactionHistoryTab({
             service_id,
             price_at_sale,
             quantity,
-            services ( nama_layanan )
+            services ( nama_layanan, item_type )
           )
         `)
         .order('created_at', { ascending: false })
@@ -225,11 +227,13 @@ export default function TransactionHistoryTab({
         const items: HistoryTxItem[] = (row.transaction_items || []).map((it: any) => {
           const svcJoin = Array.isArray(it.services) ? it.services[0] : it.services;
           const fallbackSvc = treatments.find((t) => t.id === it.service_id);
+          const resolvedType = (svcJoin?.item_type || fallbackSvc?.item_type) === 'retail' ? 'retail' : 'service';
           return {
             service_id: it.service_id,
             nama_layanan: svcJoin?.nama_layanan || fallbackSvc?.nama_layanan || 'Layanan Barbershop',
             price_at_sale: Number(it.price_at_sale) || 0,
-            quantity: Number(it.quantity) || 1
+            quantity: Number(it.quantity) || 1,
+            item_type: resolvedType
           };
         });
 
@@ -299,7 +303,8 @@ export default function TransactionHistoryTab({
             service_id: sid,
             nama_layanan: svc?.nama_layanan || 'Layanan Barbershop',
             price_at_sale: svc?.harga_jual || 0,
-            quantity: 1
+            quantity: 1,
+            item_type: svc?.item_type === 'retail' ? 'retail' : 'service'
           };
         });
 
@@ -325,6 +330,13 @@ export default function TransactionHistoryTab({
   const filteredRows = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return combinedRows.filter((row) => {
+      if (itemTypeFilter === 'service') {
+        const hasService = row.items.length === 0 || row.items.some((i) => i.item_type !== 'retail');
+        if (!hasService) return false;
+      } else if (itemTypeFilter === 'retail') {
+        const hasRetail = row.items.some((i) => i.item_type === 'retail');
+        if (!hasRetail) return false;
+      }
       if (paymentFilter !== 'ALL' && row.payment_method !== paymentFilter) return false;
       if (statusFilter !== 'ALL' && row.status !== statusFilter) return false;
       if (!q) return true;
@@ -337,7 +349,7 @@ export default function TransactionHistoryTab({
         itemText.includes(q)
       );
     });
-  }, [combinedRows, searchTerm, paymentFilter, statusFilter]);
+  }, [combinedRows, searchTerm, itemTypeFilter, paymentFilter, statusFilter]);
 
   const summary = useMemo(() => {
     const doneRows = filteredRows.filter((r) => r.status === 'Done');
@@ -345,14 +357,27 @@ export default function TransactionHistoryTab({
     const totalDoneAmount = doneRows.reduce((s, r) => s + r.total_amount, 0);
     const totalCash = doneRows.filter((r) => r.payment_method === 'Cash').reduce((s, r) => s + r.total_amount, 0);
     const totalNonCash = totalDoneAmount - totalCash;
+    const filteredItemSubtotal =
+      itemTypeFilter === 'ALL'
+        ? null
+        : doneRows.reduce((sum, r) => {
+            if (r.items.length === 0 && itemTypeFilter === 'service') {
+              return sum + r.total_amount + r.discount_amount;
+            }
+            const matchedSum = r.items
+              .filter((it) => (itemTypeFilter === 'retail' ? it.item_type === 'retail' : it.item_type !== 'retail'))
+              .reduce((itemAcc, it) => itemAcc + it.price_at_sale * it.quantity, 0);
+            return sum + matchedSum;
+          }, 0);
     return {
       doneCount: doneRows.length,
       voidCount: voidRows.length,
       totalDoneAmount,
       totalCash,
-      totalNonCash
+      totalNonCash,
+      filteredItemSubtotal
     };
-  }, [filteredRows]);
+  }, [filteredRows, itemTypeFilter]);
 
   const handleVoidSelected = async () => {
     if (!selectedTx || !voidReason.trim() || selectedTx.isOffline) return;
@@ -426,15 +451,19 @@ export default function TransactionHistoryTab({
   };
 
   const handleExportCSV = () => {
-    const headers = ['Waktu (WIB)', 'No Nota', 'Pelanggan', 'Kapster', 'Layanan', 'Metode', 'Subtotal', 'Diskon', 'Total', 'Status'];
+    const headers = ['Waktu (WIB)', 'No Nota', 'Pelanggan', 'Tipe', 'Kapster', 'Item', 'Metode', 'Subtotal', 'Diskon', 'Total', 'Status'];
     const rows = filteredRows.map((r) => {
       const timeStr = new Date(r.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
       const itemsStr = r.items.map((i) => `${i.nama_layanan} x${i.quantity}`).join('; ');
+      const hasRetail = r.items.some((i) => i.item_type === 'retail');
+      const hasService = r.items.length === 0 || r.items.some((i) => i.item_type !== 'retail');
+      const tipeLabel = hasRetail && hasService ? 'Jasa & Ritel' : hasRetail ? 'Produk Ritel' : 'Layanan Jasa';
       const subtotal = r.total_amount + r.discount_amount;
       return [
         `"${timeStr}"`,
         `"#${r.id.substring(0, 8).toUpperCase()}"`,
         `"${r.customer_name.replace(/"/g, '""')}"`,
+        `"${tipeLabel}"`,
         `"${r.therapist_name.replace(/"/g, '""')}"`,
         `"${itemsStr.replace(/"/g, '""')}"`,
         r.payment_method,
@@ -546,11 +575,21 @@ export default function TransactionHistoryTab({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari pelanggan, kapster, layanan, atau no. nota..."
+              placeholder="Cari pelanggan, kapster, layanan/produk, atau no. nota..."
               className="w-full min-h-[46px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-2.5 pl-10 pr-4 text-base font-medium text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37]"
             />
           </div>
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+            <select
+              aria-label="Filter jenis transaksi"
+              value={itemTypeFilter}
+              onChange={(e) => setItemTypeFilter(e.target.value as 'ALL' | 'service' | 'retail')}
+              className="flex-1 sm:flex-initial min-h-[46px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2 text-base font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer"
+            >
+              <option value="ALL">Semua Item</option>
+              <option value="service">Layanan Jasa</option>
+              <option value="retail">Produk Ritel</option>
+            </select>
             <div className="relative flex-1 sm:flex-initial">
               <Filter className="w-4 h-4 text-[#6E5A4B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
@@ -587,6 +626,11 @@ export default function TransactionHistoryTab({
             <span className="text-lg font-extrabold text-[#141414] font-mono">
               Rp {summary.totalDoneAmount.toLocaleString('id-ID')}
             </span>
+            {summary.filteredItemSubtotal !== null && (
+              <span className="text-xs font-semibold text-[#6F4E37] font-mono block mt-0.5">
+                Khusus {itemTypeFilter === 'retail' ? 'Ritel' : 'Jasa'}: Rp {summary.filteredItemSubtotal.toLocaleString('id-ID')}
+              </span>
+            )}
           </div>
           <span className="text-sm font-bold font-mono px-3 py-1 rounded-lg bg-[#F5EDE2] text-[#6F4E37] border border-[#DFCEB8] shrink-0">
             {summary.doneCount} Nota
@@ -635,7 +679,7 @@ export default function TransactionHistoryTab({
               <thead>
                 <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B]">
                   <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Waktu / Nota</th>
-                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Pelanggan &amp; Layanan</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Pelanggan &amp; Item</th>
                   <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Kapster</th>
                   <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Metode</th>
                   <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Total</th>
@@ -669,7 +713,14 @@ export default function TransactionHistoryTab({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 max-w-[260px]">
-                          <p className="font-bold text-[#141414] truncate text-base">{row.customer_name}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-bold text-[#141414] truncate text-base">{row.customer_name}</p>
+                            {row.items.some((it) => it.item_type === 'retail') && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#141414] text-[#E8D8C3] flex-shrink-0">
+                                {row.items.some((it) => it.item_type !== 'retail') ? 'Jasa + Ritel' : 'Ritel'}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-sm text-[#6E5A4B] truncate mt-0.5">
                             {row.items.length > 0
                               ? row.items.map((it) => `${it.nama_layanan}${it.quantity > 1 ? ` x${it.quantity}` : ''}`).join(', ')
