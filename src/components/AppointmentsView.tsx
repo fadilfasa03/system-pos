@@ -285,27 +285,36 @@ export default function AppointmentsView({
   return (
     <div className="space-y-6 font-sans" id="appointments-view">
       {/* Controls Bar & Header */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-[#FCF9F4] rounded-2xl p-5 shadow-premium-sm border border-[#DFCEB8]">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-[#FCF9F4] rounded-2xl p-5 shadow-premium-sm border border-[#DFCEB8]">
         <div>
-          <h2 className="text-lg font-bold text-[#141414] tracking-tight font-display">Matriks Jadwal Kapster</h2>
-          <p className="text-[11px] text-[#6E5A4B] font-medium mt-0.5">Atur jadwal cukur pelanggan, slot kursi kapster, dan cegah bentrok reservasi.</p>
+          <h2 className="text-xl font-bold text-[#141414] tracking-tight font-display">Matriks Jadwal Kapster</h2>
+          <p className="text-base text-[#6E5A4B] font-normal mt-0.5">Atur jadwal cukur pelanggan, slot kursi kapster, dan cegah bentrok reservasi.</p>
         </div>
 
-        <div className="flex flex-wrap gap-2.5 items-center justify-between md:justify-end">
-          <div className="flex items-center gap-1 bg-[#FAF5EE] px-3 py-1.5 rounded-xl border border-[#DFCEB8]">
-            <button className="p-1 hover:bg-[#E8D8C3] rounded-lg transition-colors cursor-pointer text-[#6E5A4B]">
-              <ChevronLeft className="w-3.5 h-3.5" />
+        <div className="flex flex-wrap gap-2.5 items-center justify-between lg:justify-end">
+          <div className="flex items-center gap-1 bg-[#FAF5EE] px-1.5 py-1 rounded-xl border border-[#DFCEB8]">
+            <button
+              type="button"
+              aria-label="Hari sebelumnya"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-[#E8D8C3] rounded-lg transition-colors cursor-pointer text-[#6E5A4B]"
+            >
+              <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="font-bold text-xs text-[#141414] px-2 font-mono">{selectedDate}</span>
-            <button className="p-1 hover:bg-[#E8D8C3] rounded-lg transition-colors cursor-pointer text-[#6E5A4B]">
-              <ChevronRight className="w-3.5 h-3.5" />
+            <span className="font-bold text-sm text-[#141414] px-2 font-mono whitespace-nowrap">{selectedDate}</span>
+            <button
+              type="button"
+              aria-label="Hari berikutnya"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-[#E8D8C3] rounded-lg transition-colors cursor-pointer text-[#6E5A4B]"
+            >
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           <div className="flex gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8]">
             <button 
+              type="button"
               onClick={() => setViewMode('Hari')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 min-h-[44px] py-1.5 text-sm font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Hari' 
                   ? 'bg-[#6F4E37] shadow-premium-sm text-[#FCF9F4] border border-[#6F4E37] font-bold' 
                   : 'text-[#6E5A4B] hover:text-[#141414]'
@@ -314,8 +323,9 @@ export default function AppointmentsView({
               Lanes Hari
             </button>
             <button 
+              type="button"
               onClick={() => setViewMode('Minggu')}
-              className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              className={`px-3.5 min-h-[44px] py-1.5 text-sm font-semibold rounded-lg transition-all cursor-pointer ${
                 viewMode === 'Minggu' 
                   ? 'bg-[#6F4E37] shadow-premium-sm text-[#FCF9F4] border border-[#6F4E37] font-bold' 
                   : 'text-[#6E5A4B] hover:text-[#141414]'
@@ -326,11 +336,12 @@ export default function AppointmentsView({
           </div>
 
           <button 
+            type="button"
             onClick={() => {
               setBookingError(null);
               setIsDrawerOpen(true);
             }}
-            className="bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 text-xs shadow-premium-sm cursor-pointer ml-auto md:ml-0"
+            className="min-h-[44px] bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] hover:shadow-premium-md transition-all font-bold px-4 py-2 rounded-xl flex items-center gap-2 text-sm shadow-premium-sm cursor-pointer ml-auto lg:ml-0"
           >
             <Plus className="w-4 h-4" />
             Booking Baru
@@ -340,13 +351,13 @@ export default function AppointmentsView({
 
       {/* Bento Matrix Calendar Scheduling Card */}
       {activeTherapists.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-12 bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-sm space-y-4 min-h-[450px]">
+        <div className="flex flex-col items-center justify-center p-12 bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-sm space-y-4 min-h-[400px]">
           <div className="w-16 h-16 rounded-full bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center animate-pulse">
             <Scissors className="w-6 h-6 text-[#6F4E37]" />
           </div>
-          <div className="text-center max-w-sm space-y-1.5">
-            <h3 className="text-sm font-bold text-[#141414]">Kapster Tidak Ditemukan</h3>
-            <p className="text-xs text-[#6E5A4B] leading-relaxed font-medium">
+          <div className="text-center max-w-md space-y-1.5">
+            <h3 className="text-base font-bold text-[#141414]">Kapster Tidak Ditemukan</h3>
+            <p className="text-base text-[#6E5A4B] leading-relaxed font-normal">
               Tidak ada kapster aktif yang terdaftar di database. Pastikan perangkat Anda terhubung ke internet atau tambahkan kapster di menu Manajemen Staf &amp; Kapster.
             </p>
           </div>
@@ -358,7 +369,7 @@ export default function AppointmentsView({
             <button 
               type="button"
               onClick={() => setSelectedTherapistId('ALL')}
-              className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
+              className={`min-h-[44px] px-4 py-2 text-sm font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
                 selectedTherapistId === 'ALL' 
                   ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm' 
                   : 'bg-[#FAF5EE] text-[#4A3323] border border-[#DFCEB8]'
@@ -371,7 +382,7 @@ export default function AppointmentsView({
                 type="button"
                 key={t.id}
                 onClick={() => setSelectedTherapistId(t.id)}
-                className={`px-4 py-2.5 text-xs font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
+                className={`min-h-[44px] px-4 py-2 text-sm font-bold rounded-xl transition-all flex-shrink-0 cursor-pointer ${
                   selectedTherapistId === t.id 
                     ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm' 
                     : 'bg-[#FAF5EE] text-[#4A3323] border border-[#DFCEB8]'
@@ -393,7 +404,7 @@ export default function AppointmentsView({
 
               return (
                 <div key={hour} className="flex gap-4 items-start py-2.5 border-b border-[#DFCEB8]/60 last:border-0">
-                  <span className="w-12 text-xs font-mono font-bold text-[#4A3323] pt-1">{hour}</span>
+                  <span className="w-12 text-sm font-mono font-bold text-[#4A3323] pt-2">{hour}</span>
                   <div className="flex-1 space-y-2">
                     {matchedApps.length > 0 ? (
                       matchedApps.map(app => {
@@ -404,12 +415,12 @@ export default function AppointmentsView({
                             onClick={() => setSelectedAppIdForAction(app.id)}
                             className={`p-3.5 rounded-xl border-l-[3px] border ${catStyle.border} ${catStyle.borderLeft} ${catStyle.bg} cursor-pointer hover:shadow-sm`}
                           >
-                            <div className="flex justify-between items-center">
-                              <span className="text-xs font-bold text-[#141414]">{app.treatmentName}</span>
-                              <span className="text-[9px] font-bold text-[#6E5A4B] font-mono uppercase">{app.therapistName}</span>
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="text-base font-bold text-[#141414]">{app.treatmentName}</span>
+                              <span className="text-xs font-bold text-[#6E5A4B] font-mono uppercase">{app.therapistName}</span>
                             </div>
-                            <p className="text-[11px] font-bold text-[#4A3B31] mt-1 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[#6F4E37]"></span>
+                            <p className="text-sm font-bold text-[#4A3B31] mt-1 flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-[#6F4E37]"></span>
                               {app.customerName}
                             </p>
                           </div>
@@ -431,7 +442,7 @@ export default function AppointmentsView({
                           }));
                           setIsDrawerOpen(true);
                         }}
-                        className="w-full py-2.5 border border-dashed border-[#DFCEB8] hover:border-[#6F4E37] rounded-xl flex items-center justify-center text-[10px] font-semibold text-[#7A6758] hover:text-[#6F4E37] transition-all cursor-pointer"
+                        className="w-full min-h-[44px] py-2.5 border border-dashed border-[#DFCEB8] hover:border-[#6F4E37] rounded-xl flex items-center justify-center text-sm font-semibold text-[#7A6758] hover:text-[#6F4E37] transition-all cursor-pointer"
                       >
                         + Tambah Slot {hour}
                       </button>
@@ -443,17 +454,18 @@ export default function AppointmentsView({
           </div>
         </div>
       ) : (
-        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-sm overflow-hidden">
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-sm overflow-x-auto">
+          <div style={{ minWidth: `${76 + activeTherapists.length * 165}px` }}>
           {/* Matrix Header (X-Axis Resources) */}
           <div className="grid border-b border-[#DFCEB8] bg-[#FAF5EE]"
-            style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
-            <div className="p-4 text-right text-[10px] font-bold text-[#6E5A4B] border-r border-[#DFCEB8] flex items-end justify-end font-mono">
+            style={{ gridTemplateColumns: `76px repeat(${activeTherapists.length}, minmax(165px, 1fr))` }}>
+            <div className="p-4 text-right text-xs font-bold text-[#6E5A4B] border-r border-[#DFCEB8] flex items-end justify-end font-mono">
               WIB +07
             </div>
             {activeTherapists.map((therapist) => (
               <div key={therapist.id} className="p-4 text-center border-r border-[#DFCEB8]/60 last:border-r-0">
-                <span className="text-xs font-bold text-[#141414] block leading-tight">{getTherapistDisplayName(therapist)}</span>
-                <span className="inline-block text-[9px] font-bold text-[#6F4E37] mt-1.5 uppercase tracking-wider bg-[#F5EDE2] px-2 py-0.5 rounded-md border border-[#DFCEB8]">
+                <span className="text-base font-bold text-[#141414] block leading-tight">{getTherapistDisplayName(therapist)}</span>
+                <span className="inline-block text-xs font-bold text-[#6F4E37] mt-1.5 uppercase tracking-wider bg-[#F5EDE2] px-2.5 py-0.5 rounded-md border border-[#DFCEB8]">
                   Kapster Aktif
                 </span>
               </div>
@@ -462,7 +474,7 @@ export default function AppointmentsView({
 
           {/* Matrix Body (Y-Axis Time & Resource Lanes) */}
           <div className="grid relative bg-[#FCF9F4] min-h-[760px]"
-            style={{ gridTemplateColumns: `80px repeat(${activeTherapists.length}, 1fr)` }}>
+            style={{ gridTemplateColumns: `76px repeat(${activeTherapists.length}, minmax(165px, 1fr))` }}>
             {/* Horizontal Grid lines helper */}
             <div className="absolute inset-0 pointer-events-none flex flex-col z-0">
               {hours.map((_, i) => (
@@ -500,7 +512,7 @@ export default function AppointmentsView({
                             }
                           }}
                           style={{ top: `${app.top}px`, height: `${app.height}px` }}
-                          className={`absolute left-[8px] right-[8px] p-3 rounded-xl shadow-premium-sm overflow-visible flex flex-col justify-between cursor-pointer transition-all hover:shadow-premium-md hover:scale-[1.01] ${
+                          className={`absolute left-[8px] right-[8px] p-2.5 rounded-xl shadow-premium-sm overflow-visible flex flex-col justify-between cursor-pointer transition-all hover:shadow-premium-md ${
                             app.isConflict 
                               ? 'bg-red-50 border-2 border-red-500 z-30 ring-4 ring-red-100' 
                               : app.isDashed
@@ -510,22 +522,22 @@ export default function AppointmentsView({
                         >
                           {/* Conflict Tooltip */}
                           {app.isConflict && activeTooltip === app.id && (
-                            <div className="absolute -top-[64px] left-1/2 -translate-x-1/2 w-[250px] bg-red-700 text-white rounded-xl shadow-premium-lg p-3 flex items-start gap-2 z-50 animate-pulse pointer-events-none text-left">
+                            <div className="absolute -top-[68px] left-1/2 -translate-x-1/2 w-[250px] bg-red-700 text-white rounded-xl shadow-premium-lg p-3 flex items-start gap-2 z-50 animate-pulse pointer-events-none text-left">
                               <AlertTriangle className="w-4 h-4 text-white flex-shrink-0 mt-0.5" />
-                              <span className="text-[10px] font-bold leading-snug">Overlap terdeteksi: Kapster {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
+                              <span className="text-xs font-bold leading-snug">Overlap terdeteksi: Kapster {therapist.nama} sudah memiliki jadwal pada jam ini!</span>
                               <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-red-700 rotate-45"></div>
                             </div>
                           )}
                           <div>
-                            <span className={`text-[9px] font-bold block mb-0.5 uppercase tracking-wider ${
+                            <span className={`text-[11px] font-bold block leading-none mb-0.5 uppercase tracking-wider ${
                               app.isConflict ? 'text-red-700 font-bold' : catStyle.text
                             }`}>
                               {app.timeSlot} {app.isConflict && '[BENTROK]'}
                             </span>
-                            <span className="text-xs font-bold text-[#141414] truncate block">{app.treatmentName}</span>
+                            <span className="text-sm font-bold text-[#141414] truncate block leading-tight">{app.treatmentName}</span>
                           </div>
-                          <span className="text-[11px] font-bold text-[#4A3B31] truncate block flex items-center gap-1">
-                            <Users className={`w-3.5 h-3.5 ${app.isConflict ? 'text-red-600' : 'text-[#6F4E37]'}`} /> {app.customerName}
+                          <span className="text-xs font-bold text-[#4A3B31] truncate block flex items-center gap-1">
+                            <Users className={`w-3.5 h-3.5 flex-shrink-0 ${app.isConflict ? 'text-red-600' : 'text-[#6F4E37]'}`} /> {app.customerName}
                           </span>
                         </div>
                       );
@@ -534,12 +546,13 @@ export default function AppointmentsView({
               );
             })}
           </div>
+          </div>
         </div>
       )}
 
       {/* Synchronize Diagnostics Banner */}
-      <div className="bg-[#FCF9F4] p-4 rounded-2xl border border-[#DFCEB8] flex items-center gap-3 text-xs text-[#6E5A4B] font-semibold">
-        <Info className="w-4.5 h-4.5 text-[#6F4E37] flex-shrink-0" />
+      <div className="bg-[#FCF9F4] p-4 rounded-2xl border border-[#DFCEB8] flex items-center gap-3 text-base text-[#6E5A4B] font-normal">
+        <Info className="w-5 h-5 text-[#6F4E37] flex-shrink-0" />
         <span className="leading-relaxed">
           <strong className="text-[#141414]">Agenda Sinkronisasi Supabase</strong>: Semua jadwal kapster yang dibuat otomatis divalidasi bentrok tabrakan di memori. Klik pada blok jadwal berwarna merah (BENTROK) untuk melihat detail bentrok.
         </span>
@@ -553,16 +566,18 @@ export default function AppointmentsView({
             onClick={() => setIsDrawerOpen(false)}
           />
 
-          <div className="relative w-full md:max-w-[460px] h-full bg-[#FCF9F4] shadow-premium-lg flex flex-col border-l border-[#DFCEB8] z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
+          <div className="relative w-full md:max-w-[520px] h-full bg-[#FCF9F4] shadow-premium-lg flex flex-col border-l border-[#DFCEB8] z-10 rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
             {/* Header */}
-            <div className="px-8 py-6 border-b border-[#DFCEB8] flex justify-between items-center bg-[#FAF5EE]">
-              <h3 className="text-base font-bold text-[#141414] flex items-center gap-2 font-display">
+            <div className="px-6 sm:px-8 py-5 border-b border-[#DFCEB8] flex justify-between items-center bg-[#FAF5EE]">
+              <h3 className="text-lg font-bold text-[#141414] flex items-center gap-2 font-display">
                 <Calendar className="w-5 h-5 text-[#6F4E37]" />
                 Reservasi Booking Kapster
               </h3>
               <button 
+                type="button"
+                aria-label="Tutup form booking"
                 onClick={() => setIsDrawerOpen(false)}
-                className="text-[#6E5A4B] hover:text-[#141414] p-1.5 rounded-full hover:bg-[#E8D8C3] transition-colors cursor-pointer"
+                className="text-[#6E5A4B] hover:text-[#141414] min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-[#E8D8C3] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -570,41 +585,41 @@ export default function AppointmentsView({
 
             {/* Form */}
             <form onSubmit={handleBookingSubmit} className="flex-grow flex flex-col justify-between overflow-hidden">
-              <div className="px-8 py-6 overflow-y-auto space-y-5 flex-1 text-xs">
+              <div className="px-6 sm:px-8 py-6 overflow-y-auto space-y-5 flex-1 text-base">
                 {userRole === 'Terapis' && (
-                  <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-amber-900 font-bold mb-2 leading-relaxed">
+                  <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-amber-900 text-sm font-bold mb-2 leading-relaxed">
                     Review Mode: Anda login sebagai Kapster. Database Row Level Security (RLS) hanya mengizinkan pengamatan matrix; Tombol Submit dikunci.
                   </div>
                 )}
 
                 {bookingError && (
                   <div className="bg-red-50 border border-red-200 p-4 rounded-xl text-red-700 font-bold flex flex-col gap-1">
-                    <span className="flex items-center gap-1.5 text-red-600 text-[10px] uppercase tracking-widest font-bold">
+                    <span className="flex items-center gap-1.5 text-red-600 text-xs uppercase tracking-widest font-bold">
                       <AlertTriangle className="w-4 h-4 text-red-600" />
                       Gagal Menyimpan Booking
                     </span>
-                    <p className="text-xs font-semibold leading-relaxed">{bookingError}</p>
+                    <p className="text-sm font-semibold leading-relaxed">{bookingError}</p>
                   </div>
                 )}
 
                 {conflictDetection.isConflict && (
                   <div className="bg-red-50 border border-red-200 p-4 rounded-xl text-red-700 font-bold flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5 text-red-600 text-[10px] uppercase tracking-widest font-bold">
+                    <span className="flex items-center gap-1.5 text-red-600 text-xs uppercase tracking-widest font-bold">
                       <AlertTriangle className="w-4 h-4 text-red-600" />
                       Tabrakan Overlap Terdeteksi!
                     </span>
-                    <p className="text-xs font-semibold leading-relaxed">{conflictDetection.reason}</p>
+                    <p className="text-sm font-semibold leading-relaxed">{conflictDetection.reason}</p>
                   </div>
                 )}
 
                 {/* Customer Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#4A3323] tracking-wider">Nama Pelanggan / Nomor HP *</label>
+                  <label className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">Nama Pelanggan / Nomor HP *</label>
                   {customers && customers.length > 0 ? (
                     <select 
                       value={formData.customerId}
                       onChange={(e) => setFormData(prev => ({ ...prev, customerId: e.target.value, customerName: '' }))}
-                      className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
+                      className="w-full min-h-[48px] px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-base text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
                     >
                       <option value="">-- Pilih dari Database Pelanggan --</option>
                       {customers.map(c => (
@@ -617,7 +632,7 @@ export default function AppointmentsView({
                       placeholder="Masukkan nama pelanggan baru..."
                       value={formData.customerName}
                       onChange={(e) => setFormData(prev => ({ ...prev, customerName: e.target.value, customerId: '' }))}
-                      className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
+                      className="w-full min-h-[48px] px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-base text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
                     />
                   )}
                   {formData.customerId === '' && (
@@ -627,7 +642,7 @@ export default function AppointmentsView({
                         placeholder="Atau, ketik manual Walk-In Guest..."
                         value={formData.customerName}
                         onChange={(e) => setFormData(prev => ({ ...prev, customerName: e.target.value, customerId: '' }))}
-                        className="w-full px-4 py-2.5 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] transition-all"
+                        className="w-full min-h-[48px] px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-base text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] transition-all"
                       />
                     </div>
                   )}
@@ -635,21 +650,21 @@ export default function AppointmentsView({
 
                 {/* Kapster Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#4A3323] tracking-wider">Pilih Kapster Melayani *</label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <label className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">Pilih Kapster Melayani *</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {activeTherapists.map(t => (
                       <button
                         type="button"
                         key={t.id}
                         onClick={() => setFormData(p => ({ ...p, therapistId: t.id, therapistName: t.nama }))}
-                        className={`p-3.5 border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
+                        className={`min-h-[54px] p-3 border rounded-xl text-center cursor-pointer transition-all flex flex-col items-center justify-center ${
                           formData.therapistId === t.id 
                             ? 'border-[#6F4E37] bg-[#6F4E37] text-[#FCF9F4] font-bold ring-1 ring-[#6F4E37]/30 shadow-premium-sm' 
                             : 'border-[#DFCEB8] bg-[#FAF5EE] text-[#4A3323] hover:bg-[#F5EDE2] hover:text-[#141414] font-semibold'
                         }`}
                       >
-                        <span className="block text-xs leading-none">{t.nama}</span>
-                        <span className="text-[9px] opacity-80 font-semibold leading-none block mt-1">Kapster</span>
+                        <span className="block text-sm leading-tight">{t.nama}</span>
+                        <span className="text-xs opacity-80 font-semibold leading-none block mt-1">Kapster</span>
                       </button>
                     ))}
                   </div>
@@ -657,12 +672,12 @@ export default function AppointmentsView({
 
                 {/* Barbershop Service Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#4A3323] tracking-wider">Pilih Jenis Layanan Barbershop *</label>
+                  <label className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">Pilih Jenis Layanan Barbershop *</label>
                   <select
                     value={formData.treatmentId}
                     required
                     onChange={(e) => setFormData(p => ({ ...p, treatmentId: e.target.value }))}
-                    className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
+                    className="w-full min-h-[48px] px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-base text-[#141414] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] shadow-premium-sm transition-all"
                   >
                     <option value="">-- Pilih Layanan Barbershop --</option>
                     {activeTreatments.map(t => (
@@ -673,14 +688,14 @@ export default function AppointmentsView({
 
                 {/* Time Slot Picker */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#4A3323] tracking-wider">Jam Layanan (Mulai) *</label>
-                  <div className="grid grid-cols-4 gap-2 max-h-[140px] overflow-y-auto pr-1">
+                  <label className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">Jam Layanan (Mulai) *</label>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[168px] overflow-y-auto pr-1">
                     {hours.map(h => (
                       <button
                         type="button"
                         key={h}
                         onClick={() => setFormData(p => ({ ...p, timeSlot: h }))}
-                        className={`py-2.5 text-xs font-bold border rounded-xl cursor-pointer transition-all flex items-center justify-center ${
+                        className={`min-h-[44px] py-2 text-sm font-bold border rounded-xl cursor-pointer transition-all flex items-center justify-center ${
                           formData.timeSlot === h 
                             ? 'bg-[#6F4E37] border-[#6F4E37] text-[#FCF9F4] shadow-premium-sm' 
                             : 'bg-[#FAF5EE] border-[#DFCEB8] text-[#4A3323] hover:bg-[#F5EDE2] hover:text-[#141414] font-semibold'
@@ -694,37 +709,37 @@ export default function AppointmentsView({
 
                 {/* Custom Notes */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold uppercase text-[#4A3323] tracking-wider">Catatan Model Rambut / Preferensi</label>
+                  <label className="block text-xs font-bold uppercase text-[#4A3323] tracking-wider">Catatan Model Rambut / Preferensi</label>
                   <textarea 
                     name="notes"
                     rows={3}
                     value={formData.notes}
                     onChange={(e) => setFormData(p => ({ ...p, notes: e.target.value }))}
-                    className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-xs text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] resize-none transition-all shadow-premium-sm"
+                    className="w-full px-4 py-3 bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl text-base text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:ring-2 focus:ring-[#6F4E37]/25 focus:border-[#6F4E37] resize-none transition-all shadow-premium-sm"
                     placeholder="Contoh: Low fade, rapikan jenggot tipis, tanpa pomade wangi kuat..."
                   />
                 </div>
 
                 {missingBookingFields.length > 0 && (
-                  <p className="text-[11px] text-[#6E5A4B] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2.5 font-semibold">
+                  <p className="text-sm text-[#6E5A4B] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2.5 font-semibold">
                     Lengkapi terlebih dahulu: <strong className="text-[#4A3323]">{missingBookingFields.join(', ')}</strong>.
                   </p>
                 )}
               </div>
 
               {/* Drawer Footer */}
-              <div className="px-8 py-6 border-t border-[#DFCEB8] bg-[#FAF5EE] flex justify-end gap-3.5">
+              <div className="px-6 sm:px-8 py-5 border-t border-[#DFCEB8] bg-[#FAF5EE] flex justify-end gap-3.5">
                 <button 
                   type="button"
                   onClick={() => setIsDrawerOpen(false)}
-                  className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-[#4A3323] bg-[#F5EDE2] border border-[#DFCEB8] hover:bg-[#E8D8C3] transition-colors cursor-pointer"
+                  className="min-h-[48px] px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-sm text-[#4A3323] bg-[#F5EDE2] border border-[#DFCEB8] hover:bg-[#E8D8C3] transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button 
                   type="submit"
                   disabled={isSubmitDisabled}
-                  className={`px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] transition-all cursor-pointer ${
+                  className={`min-h-[48px] px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-sm transition-all cursor-pointer ${
                     isSubmitDisabled
                       ? 'bg-[#E5D7C6] text-[#9C8B7A] border border-[#DFCEB8] cursor-not-allowed opacity-70 shadow-none' 
                       : 'bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] shadow-premium-sm hover:shadow-premium-md'
@@ -753,40 +768,42 @@ export default function AppointmentsView({
               onClick={() => setSelectedAppIdForAction(null)}
             />
 
-            <div className="relative bg-[#FCF9F4] text-[#141414] max-w-sm w-full rounded-2xl p-6 shadow-premium-lg border border-[#DFCEB8] z-10 text-xs space-y-4">
+            <div className="relative bg-[#FCF9F4] text-[#141414] max-w-md w-full rounded-2xl p-6 shadow-premium-lg border border-[#DFCEB8] z-10 text-base space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center border-b border-[#DFCEB8] pb-3.5">
-                <h3 className="text-sm font-bold text-[#141414] flex items-center gap-1.5 font-display">
-                  <Calendar className="w-4 h-4 text-[#6F4E37]" />
+                <h3 className="text-lg font-bold text-[#141414] flex items-center gap-2 font-display">
+                  <Calendar className="w-5 h-5 text-[#6F4E37]" />
                   Detail Jadwal Reservasi
                 </h3>
                 <button 
+                  type="button"
+                  aria-label="Tutup detail jadwal"
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="text-[#6E5A4B] hover:text-[#141414] p-1 rounded-full hover:bg-[#E8D8C3] transition-colors cursor-pointer"
+                  className="text-[#6E5A4B] hover:text-[#141414] min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-[#E8D8C3] transition-colors cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-3.5 pt-1.5">
-                <div className="flex justify-between items-center border-b border-[#DFCEB8]/60 pb-2.5">
-                  <span className="font-bold text-[#6E5A4B] text-[9px] uppercase tracking-wider">Pelanggan</span>
-                  <span className="font-bold text-[#141414] text-xs">{app.customerName}</span>
+              <div className="space-y-3.5 pt-1">
+                <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
+                  <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Pelanggan</span>
+                  <span className="font-bold text-[#141414] text-base text-right">{app.customerName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#DFCEB8]/60 pb-2.5">
-                  <span className="font-bold text-[#6E5A4B] text-[9px] uppercase tracking-wider">Layanan Barbershop</span>
-                  <span className="font-bold text-[#141414] text-xs">{app.treatmentName}</span>
+                <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
+                  <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Layanan Barbershop</span>
+                  <span className="font-bold text-[#141414] text-base text-right">{app.treatmentName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#DFCEB8]/60 pb-2.5">
-                  <span className="font-bold text-[#6E5A4B] text-[9px] uppercase tracking-wider">Kapster Melayani</span>
-                  <span className="font-bold text-[#141414] text-xs">{app.therapistName}</span>
+                <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
+                  <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Kapster Melayani</span>
+                  <span className="font-bold text-[#141414] text-base text-right">{app.therapistName}</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#DFCEB8]/60 pb-2.5">
-                  <span className="font-bold text-[#6E5A4B] text-[9px] uppercase tracking-wider">Jam Booking</span>
-                  <span className="font-bold text-[#141414] text-xs font-mono">{app.timeSlot} - {app.duration}m</span>
+                <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
+                  <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Jam Booking</span>
+                  <span className="font-bold text-[#141414] text-base font-mono">{app.timeSlot} - {app.duration}m</span>
                 </div>
-                <div className="flex justify-between items-center border-b border-[#DFCEB8]/60 pb-2.5">
-                  <span className="font-bold text-[#6E5A4B] text-[9px] uppercase tracking-wider">Status Sekarang</span>
-                  <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase border ${
+                <div className="flex justify-between items-center gap-3 border-b border-[#DFCEB8]/60 pb-2.5">
+                  <span className="font-bold text-[#6E5A4B] text-xs uppercase tracking-wider">Status Sekarang</span>
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-md uppercase border ${
                     currentStatus === 'Done' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
                     currentStatus === 'Cancelled' ? 'bg-red-50 text-red-700 border-red-200' :
                     currentStatus === 'In Progress' ? 'bg-amber-50 text-amber-800 border-amber-200' :
@@ -796,15 +813,15 @@ export default function AppointmentsView({
                   </span>
                 </div>
                 {rawApp?.notes && (
-                  <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl p-3 space-y-1">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#6E5A4B]">Catatan Khusus:</span>
-                    <p className="font-semibold text-[#4A3B31] text-xs leading-relaxed italic">&quot;{rawApp.notes}&quot;</p>
+                  <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl p-3.5 space-y-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B]">Catatan Khusus:</span>
+                    <p className="font-medium text-[#4A3B31] text-base leading-relaxed italic">&quot;{rawApp.notes}&quot;</p>
                   </div>
                 )}
               </div>
 
               {/* Actions Footer */}
-              <div className="pt-3 border-t border-[#DFCEB8] flex flex-col gap-2">
+              <div className="pt-3 border-t border-[#DFCEB8] flex flex-col gap-2.5">
                 {currentStatus !== 'Done' && currentStatus !== 'Cancelled' && (
                   <button
                     type="button"
@@ -814,7 +831,7 @@ export default function AppointmentsView({
                       }
                       setSelectedAppIdForAction(null);
                     }}
-                    className="w-full bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] hover:shadow-premium-sm transition-all font-bold py-2.5 rounded-xl text-center cursor-pointer text-xs flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[48px] bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] hover:shadow-premium-sm transition-all font-bold py-3 rounded-xl text-center cursor-pointer text-sm flex items-center justify-center gap-2"
                   >
                     <CheckCircle className="w-4 h-4" />
                     Selesaikan &amp; Bayar di POS
@@ -830,7 +847,7 @@ export default function AppointmentsView({
                       }
                       setSelectedAppIdForAction(null);
                     }}
-                    className="w-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
+                    className="w-full min-h-[48px] bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition-colors font-bold py-3 rounded-xl text-center cursor-pointer text-sm"
                   >
                     Batalkan Reservasi
                   </button>
@@ -839,7 +856,7 @@ export default function AppointmentsView({
                 <button
                   type="button"
                   onClick={() => setSelectedAppIdForAction(null)}
-                  className="w-full bg-[#F5EDE2] hover:bg-[#E8D8C3] text-[#4A3323] border border-[#DFCEB8] transition-colors font-bold py-2 rounded-xl text-center cursor-pointer text-xs"
+                  className="w-full min-h-[48px] bg-[#F5EDE2] hover:bg-[#E8D8C3] text-[#4A3323] border border-[#DFCEB8] transition-colors font-bold py-3 rounded-xl text-center cursor-pointer text-sm"
                 >
                   Kembali
                 </button>

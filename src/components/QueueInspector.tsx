@@ -171,31 +171,32 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
   return (
     <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-sm overflow-hidden flex flex-col font-sans">
       {/* Header */}
-      <div className="bg-[#FAF5EE] border-b border-[#DFCEB8] px-6 py-4.5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-[#FAF5EE] border-b border-[#DFCEB8] px-5 sm:px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center text-[#6F4E37]">
+          <div className="w-11 h-11 rounded-xl bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center text-[#6F4E37] flex-shrink-0">
             <Database className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[#141414] uppercase tracking-wider">Queue Inspector</h3>
-            <p className="text-[11px] text-[#6E5A4B] font-semibold mt-0.5">Offline-first sync buffer controls and latency diagnostics.</p>
+            <h3 className="text-base font-bold text-[#141414] uppercase tracking-wider">Queue Inspector</h3>
+            <p className="text-sm text-[#6E5A4B] font-normal mt-0.5">Offline-first sync buffer controls and latency diagnostics.</p>
           </div>
         </div>
         
         {userRole === 'Owner/Manager' && (
           <div className="flex flex-wrap gap-2">
             {syncState?.frozen && (
-              <span className="bg-red-50 text-red-700 border border-red-200 px-2.5 py-1.5 rounded-xl text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 animate-pulse">
-                <ShieldAlert className="w-3.5 h-3.5" />
+              <span className="bg-red-50 text-red-700 border border-red-200 px-3 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 animate-pulse">
+                <ShieldAlert className="w-4 h-4" />
                 Engine Frozen
               </span>
             )}
             <button
+              type="button"
               onClick={handleForceSync}
               disabled={loading || activeQueue.length === 0}
-              className={`px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] border border-[#6F4E37] hover:bg-[#583C29] disabled:opacity-45 transition-all rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-premium-sm`}
+              className={`min-h-[44px] px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] border border-[#6F4E37] hover:bg-[#583C29] disabled:opacity-45 transition-all rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer shadow-premium-sm`}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               Force Sync
             </button>
           </div>
@@ -203,18 +204,19 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-[#DFCEB8] bg-[#FAF5EE] px-4">
+      <div className="flex border-b border-[#DFCEB8] bg-[#FAF5EE] px-4 overflow-x-auto">
         <button
+          type="button"
           onClick={() => setActiveTab('active')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`min-h-[48px] px-4 py-3 text-sm font-bold cursor-pointer border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'active' 
               ? 'border-[#6F4E37] text-[#6F4E37]' 
               : 'border-transparent text-[#6E5A4B] hover:text-[#141414]'
           }`}
         >
-          <Database className="w-3.5 h-3.5" />
+          <Database className="w-4 h-4" />
           Active Buffer
-          <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
+          <span className={`text-xs px-2 py-0.5 rounded-md font-bold ${
             activeQueue.length > 0 ? 'bg-[#6F4E37] text-[#FCF9F4]' : 'bg-[#F5EDE2] text-[#6E5A4B]'
           }`}>
             {activeQueue.length}
@@ -222,16 +224,17 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('quarantine')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`min-h-[48px] px-4 py-3 text-sm font-bold cursor-pointer border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'quarantine' 
               ? 'border-[#6F4E37] text-[#6F4E37]' 
               : 'border-transparent text-[#6E5A4B] hover:text-[#141414]'
           }`}
         >
-          <AlertTriangle className="w-3.5 h-3.5" />
+          <AlertTriangle className="w-4 h-4" />
           DLQ Quarantine
-          <span className={`text-[9px] px-1.5 py-0.5 rounded-md font-bold ${
+          <span className={`text-xs px-2 py-0.5 rounded-md font-bold ${
             quarantined.length > 0 ? 'bg-red-600 text-white animate-pulse' : 'bg-[#F5EDE2] text-[#6E5A4B]'
           }`}>
             {quarantined.length}
@@ -239,47 +242,48 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('metrics')}
-          className={`px-4 py-3.5 text-xs font-bold cursor-pointer border-b-2 transition-all flex items-center gap-1.5 ${
+          className={`min-h-[48px] px-4 py-3 text-sm font-bold cursor-pointer border-b-2 transition-all flex items-center gap-2 whitespace-nowrap ${
             activeTab === 'metrics' 
               ? 'border-[#6F4E37] text-[#6F4E37]' 
               : 'border-transparent text-[#6E5A4B] hover:text-[#141414]'
           }`}
         >
-          <Activity className="w-3.5 h-3.5" />
+          <Activity className="w-4 h-4" />
           Telemetry Latency
         </button>
       </div>
 
       {/* Content */}
-      <div className="p-6 min-h-[220px] bg-[#FCF9F4]">
+      <div className="p-5 sm:p-6 min-h-[220px] bg-[#FCF9F4]">
         {/* Active Tab */}
         {activeTab === 'active' && (
           <div className="space-y-4">
             {activeQueue.length > 0 ? (
               <div className="border border-[#DFCEB8] rounded-xl overflow-x-auto overflow-y-auto max-h-80 shadow-premium-sm">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full text-left text-sm border-collapse">
                   <thead>
-                    <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B] font-bold uppercase tracking-wider text-[9px]">
-                      <th className="p-3">Type</th>
-                      <th className="p-3">ID / Queue ID</th>
-                      <th className="p-3">Retries</th>
-                      <th className="p-3">Correlation ID</th>
-                      <th className="p-3">Timestamp</th>
-                      {userRole === 'Owner/Manager' && <th className="p-3 text-right">Actions</th>}
+                    <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B] font-bold uppercase tracking-wider text-xs">
+                      <th className="p-3.5">Type</th>
+                      <th className="p-3.5">ID / Queue ID</th>
+                      <th className="p-3.5">Retries</th>
+                      <th className="p-3.5">Correlation ID</th>
+                      <th className="p-3.5">Timestamp</th>
+                      {userRole === 'Owner/Manager' && <th className="p-3.5 text-right">Actions</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DFCEB8]/60 text-[#4A3B31] font-semibold">
                     {activeQueue.map((item) => (
                       <tr key={item.id} className="hover:bg-[#FAF5EE] transition-colors">
-                        <td className="p-3">
-                          <span className="bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono">
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className="bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] px-2.5 py-1 rounded-md text-xs font-bold uppercase font-mono">
                             {item.type}
                           </span>
                         </td>
-                        <td className="p-3 font-mono text-[10px] text-[#6E5A4B]">{item.id.substring(0, 8)}...</td>
-                        <td className="p-3">
-                          <span className={`px-2 py-0.5 rounded-md text-[9px] font-bold border ${
+                        <td className="p-3.5 font-mono text-xs text-[#6E5A4B] whitespace-nowrap">{item.id.substring(0, 8)}...</td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className={`px-2.5 py-1 rounded-md text-xs font-bold border ${
                             item.retryCount > 0 
                               ? 'bg-amber-50 text-amber-800 border-amber-200' 
                               : 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -287,16 +291,18 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                             {item.retryCount || 0} / 5
                           </span>
                         </td>
-                        <td className="p-3 font-mono text-[9px] text-[#6E5A4B]">{item.correlationId || 'N/A'}</td>
-                        <td className="p-3 text-[10px] text-[#6E5A4B]">{new Date(item.created_at || Date.now()).toLocaleTimeString()}</td>
+                        <td className="p-3.5 font-mono text-xs text-[#6E5A4B] whitespace-nowrap">{item.correlationId || 'N/A'}</td>
+                        <td className="p-3.5 text-xs text-[#6E5A4B] whitespace-nowrap">{new Date(item.created_at || Date.now()).toLocaleTimeString()}</td>
                         {userRole === 'Owner/Manager' && (
-                          <td className="p-3 text-right">
+                          <td className="p-3.5 text-right">
                             <button
+                              type="button"
+                              aria-label="Hapus item antrean"
                               onClick={() => handleDeleteActive(item.id)}
-                              className="text-[#7A6758] hover:text-red-600 p-1 cursor-pointer transition-colors"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#7A6758] hover:text-red-600 hover:bg-red-50 cursor-pointer transition-colors"
                               title="Drop mutation"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </td>
                         )}
@@ -308,8 +314,8 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             ) : (
               <div className="text-center py-12 bg-[#FAF5EE] border border-dashed border-[#DFCEB8] rounded-2xl">
                 <CheckCircle className="w-9 h-9 text-emerald-600 mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#141414] uppercase tracking-wider">Sync Queue Empty</h4>
-                <p className="text-[11px] text-[#6E5A4B] font-semibold mt-1">All mutations have been synchronized successfully.</p>
+                <h4 className="text-base font-bold text-[#141414] uppercase tracking-wider">Sync Queue Empty</h4>
+                <p className="text-base text-[#6E5A4B] font-normal mt-1">All mutations have been synchronized successfully.</p>
               </div>
             )}
           </div>
@@ -321,26 +327,26 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             {quarantined.length > 0 ? (
               <div className="space-y-3.5 max-h-80 overflow-y-auto">
                 {quarantined.map((item) => (
-                  <div key={item.queueId} className="border border-red-200 bg-red-50/70 rounded-xl p-4 text-xs flex flex-col sm:flex-row justify-between items-start gap-4">
+                  <div key={item.queueId} className="border border-red-200 bg-red-50/70 rounded-xl p-4 text-sm flex flex-col sm:flex-row justify-between items-start gap-4">
                     <div className="space-y-2 flex-grow min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="bg-red-100 text-red-700 border border-red-200 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase font-mono">
+                        <span className="bg-red-100 text-red-700 border border-red-200 px-2.5 py-1 rounded-md text-xs font-bold uppercase font-mono">
                           {item.type}
                         </span>
-                        <span className="text-[9px] font-bold text-[#141414] font-mono">
+                        <span className="text-xs font-bold text-[#141414] font-mono">
                           QueueID: {item.queueId.substring(0, 8)}...
                         </span>
-                        <span className="text-[9px] font-bold bg-[#FCF9F4] text-[#4A3B31] px-2 py-0.5 rounded-md border border-[#DFCEB8] font-mono">
+                        <span className="text-xs font-bold bg-[#FCF9F4] text-[#4A3B31] px-2 py-0.5 rounded-md border border-[#DFCEB8] font-mono">
                           CorrelID: {item.correlationId || 'N/A'}
                         </span>
                       </div>
                       
-                      <div className="text-[10px] font-bold text-red-700 font-mono bg-[#FCF9F4] border border-red-200 p-3 rounded-xl whitespace-pre-wrap max-w-full overflow-x-auto shadow-premium-sm">
-                        <span className="font-bold block text-red-600 uppercase text-[9px] mb-1">Incident Trace Log:</span>
+                      <div className="text-xs font-bold text-red-700 font-mono bg-[#FCF9F4] border border-red-200 p-3 rounded-xl whitespace-pre-wrap max-w-full overflow-x-auto shadow-premium-sm">
+                        <span className="font-bold block text-red-600 uppercase text-xs mb-1">Incident Trace Log:</span>
                         {item.errorLog || item.incident_metadata?.error || 'Unknown Non-Transient Sync error'}
                       </div>
                       
-                      <div className="text-[10px] text-[#6E5A4B] flex gap-4 font-semibold">
+                      <div className="text-xs text-[#6E5A4B] flex flex-wrap gap-4 font-semibold">
                         <span>Quarantined At: {new Date(item.quarantinedAt).toLocaleString()}</span>
                         <span>Total Retry Attempts: {item.retryCount}</span>
                       </div>
@@ -349,24 +355,26 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                     {userRole === 'Owner/Manager' ? (
                       <div className="flex gap-2 w-full sm:w-auto flex-row sm:flex-col justify-end flex-shrink-0">
                         <button
+                          type="button"
                           onClick={() => handleRetryQuarantined(item)}
-                          className="bg-[#FCF9F4] hover:bg-emerald-600 hover:text-white border border-emerald-300 text-emerald-700 px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 flex-1 sm:flex-initial cursor-pointer transition-all shadow-premium-sm"
+                          className="min-h-[44px] bg-[#FCF9F4] hover:bg-emerald-600 hover:text-white border border-emerald-300 text-emerald-700 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 flex-1 sm:flex-initial cursor-pointer transition-all shadow-premium-sm"
                           title="Reset retry count and append back to Active queue"
                         >
-                          <Play className="w-3 h-3 fill-current" />
+                          <Play className="w-3.5 h-3.5 fill-current" />
                           Re-Queue
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteQuarantined(item.queueId)}
-                          className="bg-[#FCF9F4] hover:bg-red-600 hover:text-white border border-red-300 text-red-700 px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 flex-1 sm:flex-initial cursor-pointer transition-all shadow-premium-sm"
+                          className="min-h-[44px] bg-[#FCF9F4] hover:bg-red-600 hover:text-white border border-red-300 text-red-700 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 flex-1 sm:flex-initial cursor-pointer transition-all shadow-premium-sm"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                           Discard
                         </button>
                       </div>
                     ) : (
                       <div className="flex items-center justify-end text-right w-full sm:w-auto flex-shrink-0">
-                        <span className="text-[10px] text-[#7A6758] font-semibold italic">Hanya Owner yang dapat re-queue/discard</span>
+                        <span className="text-xs text-[#7A6758] font-semibold italic">Hanya Owner yang dapat re-queue/discard</span>
                       </div>
                     )}
                   </div>
@@ -375,8 +383,8 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
             ) : (
               <div className="text-center py-12 bg-[#FAF5EE] border border-dashed border-[#DFCEB8] rounded-2xl">
                 <CheckCircle className="w-9 h-9 text-emerald-600 mx-auto mb-2" />
-                <h4 className="text-xs font-bold text-[#141414] uppercase tracking-wider">DLQ Healthy &amp; Clear</h4>
-                <p className="text-[11px] text-[#6E5A4B] font-semibold mt-1">No transactions have been quarantined. Zero non-transient mutations.</p>
+                <h4 className="text-base font-bold text-[#141414] uppercase tracking-wider">DLQ Healthy &amp; Clear</h4>
+                <p className="text-base text-[#6E5A4B] font-normal mt-1">No transactions have been quarantined. Zero non-transient mutations.</p>
               </div>
             )}
           </div>
@@ -386,18 +394,18 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
         {activeTab === 'metrics' && (
           <div className="space-y-6">
             {/* Counts */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl p-4 text-center shadow-premium-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B]">Sync Attempts</span>
-                <p className="text-lg font-bold text-[#141414] mt-1 font-mono">{metrics?.total_sync_attempts || 0}</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B]">Sync Attempts</span>
+                <p className="text-xl font-bold text-[#141414] mt-1 font-mono">{metrics?.total_sync_attempts || 0}</p>
               </div>
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center shadow-premium-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Successful Syncs</span>
-                <p className="text-lg font-bold text-emerald-700 mt-1 font-mono">{metrics?.successful_syncs || 0}</p>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">Successful Syncs</span>
+                <p className="text-xl font-bold text-emerald-700 mt-1 font-mono">{metrics?.successful_syncs || 0}</p>
               </div>
               <div className="bg-[#F5EDE2] border border-[#DFCEB8] rounded-xl p-4 text-center shadow-premium-sm">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#6F4E37]">Sync Success Rate</span>
-                <p className="text-lg font-bold text-[#141414] mt-1 font-mono">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6F4E37]">Sync Success Rate</span>
+                <p className="text-xl font-bold text-[#141414] mt-1 font-mono">
                   {getPercent(metrics?.successful_syncs, metrics?.total_sync_attempts)}%
                 </p>
               </div>
@@ -405,7 +413,7 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
             {/* Latency distribution */}
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-[#141414] uppercase tracking-wider flex items-center gap-1.5">
+              <h4 className="text-sm font-bold text-[#141414] uppercase tracking-wider flex items-center gap-2">
                 <Clock className="w-4 h-4 text-[#6F4E37]" />
                 Latency Distribution Histogram
               </h4>
@@ -424,9 +432,9 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
                   
                   return (
                     <div key={bucket.key} className="space-y-1">
-                      <div className="flex justify-between text-xs font-semibold text-[#4A3B31]">
+                      <div className="flex justify-between text-sm font-semibold text-[#4A3B31]">
                         <span>{bucket.label}</span>
-                        <span className="font-mono text-[11px]">{count} ({percent}%)</span>
+                        <span className="font-mono text-sm">{count} ({percent}%)</span>
                       </div>
                       <div className="w-full bg-[#EFE3D3] border border-[#DFCEB8] h-2.5 rounded-full overflow-hidden">
                         <div 
@@ -445,22 +453,23 @@ export default function QueueInspector({ userRole = 'Kasir/Front Desk' }: { user
 
       {/* Danger Zone */}
       {userRole === 'Owner/Manager' && (
-        <div className="border-t border-red-200 bg-red-50/60 px-6 py-4.5">
+        <div className="border-t border-red-200 bg-red-50/60 px-5 sm:px-6 py-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <div className="space-y-0.5">
-              <p className="text-[10px] font-bold text-red-700 uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5" />
+              <p className="text-xs font-bold text-red-700 uppercase tracking-wider flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4" />
                 Danger Zone
               </p>
-              <p className="text-xs text-red-700/85 font-semibold leading-relaxed">
+              <p className="text-sm text-red-700/85 font-medium leading-relaxed">
                 Permanently deletes the entire active queue and quarantined store. This action cannot be undone.
               </p>
             </div>
             <button
+              type="button"
               onClick={handleClearAll}
-              className="flex-shrink-0 px-4 py-2 bg-[#FCF9F4] text-red-700 border border-red-300 hover:bg-red-600 hover:text-white transition-all rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-premium-sm"
+              className="flex-shrink-0 min-h-[44px] px-4 py-2 bg-[#FCF9F4] text-red-700 border border-red-300 hover:bg-red-600 hover:text-white transition-all rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer shadow-premium-sm"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-4 h-4" />
               Clear Inspector
             </button>
           </div>

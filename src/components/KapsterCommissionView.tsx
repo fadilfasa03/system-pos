@@ -301,29 +301,29 @@ export default function KapsterCommissionView({
       {/* Header Panel */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-[#FCF9F4] rounded-2xl p-5 shadow-premium-sm border border-[#DFCEB8]">
         <div>
-          <h2 className="text-lg font-bold text-[#141414] tracking-tight font-display">Laporan Komisi Kapster</h2>
-          <p className="text-[11px] text-[#6E5A4B] font-medium mt-0.5">
+          <h2 className="text-xl font-bold text-[#141414] tracking-tight font-display">Laporan Komisi Kapster</h2>
+          <p className="text-base text-[#6E5A4B] font-normal mt-0.5">
             Rekap komisi otomatis berdasarkan persentase masing-masing kapster dari subtotal biaya layanan (sebelum diskon).
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end flex-shrink-0">
           <button
             type="button"
             onClick={fetchCommissionTransactions}
             disabled={isLoading || !isOnline}
-            className="px-3.5 py-2 bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#E8D8C3] disabled:opacity-50 transition-all font-bold rounded-xl flex items-center gap-1.5 text-xs cursor-pointer h-9"
+            className="min-h-[44px] px-4 py-2 bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#E8D8C3] disabled:opacity-50 transition-all font-bold rounded-xl flex items-center gap-2 text-sm cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
           <button
             type="button"
             onClick={handleExportCSV}
             disabled={filteredSummaries.length === 0}
-            className="px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] disabled:opacity-50 hover:shadow-premium-md transition-all font-bold rounded-xl flex items-center gap-1.5 shadow-premium-sm text-xs cursor-pointer h-9"
+            className="min-h-[44px] px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] disabled:opacity-50 hover:shadow-premium-md transition-all font-bold rounded-xl flex items-center gap-2 shadow-premium-sm text-sm cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4" />
             Export CSV
           </button>
         </div>
@@ -332,8 +332,8 @@ export default function KapsterCommissionView({
       {/* Period Filter Bar */}
       <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 shadow-premium-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B] mr-1">
-            <Calendar className="w-3.5 h-3.5 text-[#6F4E37]" />
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E5A4B] mr-1">
+            <Calendar className="w-4 h-4 text-[#6F4E37]" />
             <span>Periode:</span>
           </div>
           <div className="flex flex-wrap gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8]">
@@ -342,7 +342,7 @@ export default function KapsterCommissionView({
                 key={item.id}
                 type="button"
                 onClick={() => setPreset(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                   preset === item.id
                     ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
                     : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
@@ -355,19 +355,19 @@ export default function KapsterCommissionView({
         </div>
 
         {preset === 'custom' && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-base">
             <input
               type="date"
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
-              className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-1.5 text-xs font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37]"
+              className="min-h-[44px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-1.5 text-base font-medium text-[#141414] focus:outline-none focus:border-[#6F4E37]"
             />
             <span className="text-[#6E5A4B] font-bold">s/d</span>
             <input
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-1.5 text-xs font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37]"
+              className="min-h-[44px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-1.5 text-base font-medium text-[#141414] focus:outline-none focus:border-[#6F4E37]"
             />
           </div>
         )}
@@ -375,7 +375,7 @@ export default function KapsterCommissionView({
 
       {/* Error Alert */}
       {fetchError && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-xs font-bold text-red-700">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-base font-bold text-red-700">
           {fetchError}
         </div>
       )}
@@ -383,19 +383,19 @@ export default function KapsterCommissionView({
       {/* Main Commission Table Card */}
       <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl shadow-premium-sm overflow-hidden">
         <div className="p-4 border-b border-[#DFCEB8] bg-[#FAF5EE] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="relative w-full max-w-sm">
+          <div className="relative w-full max-w-md">
             <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6E5A4B]">
-              <Search className="w-3.5 h-3.5" />
+              <Search className="w-4 h-4" />
             </span>
             <input
               type="text"
               placeholder="Cari nama kapster..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl py-2 pl-9 pr-4 text-xs font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37] placeholder:text-[#9C8B7A]"
+              className="w-full min-h-[46px] bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl py-2.5 pl-10 pr-4 text-base font-medium text-[#141414] focus:outline-none focus:border-[#6F4E37] placeholder:text-[#9C8B7A]"
             />
           </div>
-          <span className="text-[10px] font-bold text-[#4A3323] font-mono bg-[#F5EDE2] px-3 py-1.5 rounded-xl border border-[#DFCEB8] flex-shrink-0">
+          <span className="text-xs font-bold text-[#4A3323] font-mono bg-[#F5EDE2] px-3.5 py-2 rounded-xl border border-[#DFCEB8] flex-shrink-0 self-start sm:self-auto">
             Basis: Subtotal Sebelum Diskon
           </span>
         </div>
@@ -404,68 +404,68 @@ export default function KapsterCommissionView({
           {isLoading ? (
             <div className="py-16 flex flex-col items-center justify-center text-[#6E5A4B] gap-3">
               <RefreshCw className="w-6 h-6 text-[#6F4E37] animate-spin" />
-              <span className="text-xs font-bold">Menghitung rekap komisi kapster...</span>
+              <span className="text-base font-bold">Menghitung rekap komisi kapster...</span>
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B]">
-                  <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Kapster</th>
-                  <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Komisi (%)</th>
-                  <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Jumlah Kerja</th>
-                  <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Subtotal Layanan</th>
-                  <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider">Komisi Didapat</th>
-                  <th className="py-3.5 px-6 text-[10px] font-bold uppercase tracking-wider text-right">Rincian</th>
+                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Kapster</th>
+                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Komisi (%)</th>
+                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Jumlah Kerja</th>
+                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Subtotal Layanan</th>
+                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Komisi Didapat</th>
+                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-right">Rincian</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DFCEB8]/60">
                 {filteredSummaries.length > 0 ? (
                   filteredSummaries.map((row) => (
                     <tr key={row.therapist.id} className="hover:bg-[#FAF5EE] transition-colors">
-                      <td className="py-4 px-6">
+                      <td className="py-4 px-5">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-[#6F4E37] text-[#FCF9F4] flex items-center justify-center text-xs font-bold shadow-premium-sm">
+                          <div className="w-10 h-10 rounded-full bg-[#6F4E37] text-[#FCF9F4] flex items-center justify-center text-sm font-bold shadow-premium-sm flex-shrink-0">
                             {row.therapist.nama.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <p className="text-xs font-bold text-[#141414]">{row.therapist.nama}</p>
-                            <span className={`inline-block text-[9px] font-bold uppercase mt-0.5 ${row.therapist.is_active ? 'text-emerald-700' : 'text-red-600'}`}>
+                            <p className="text-base font-bold text-[#141414]">{row.therapist.nama}</p>
+                            <span className={`inline-block text-xs font-bold uppercase mt-0.5 ${row.therapist.is_active ? 'text-emerald-700' : 'text-red-600'}`}>
                               {row.therapist.is_active ? 'Aktif' : 'Nonaktif'}
                             </span>
                           </div>
                         </div>
                       </td>
-                      <td className="py-4 px-6">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold font-mono bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-sm font-bold font-mono bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
                           {row.rate}%
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-xs font-bold text-[#141414] font-mono">
+                      <td className="py-4 px-5 text-base font-bold text-[#141414] font-mono whitespace-nowrap">
                         {row.totalJobs} Transaksi
                       </td>
-                      <td className="py-4 px-6 text-xs font-semibold text-[#4A3B31] font-mono">
+                      <td className="py-4 px-5 text-base font-medium text-[#4A3B31] font-mono whitespace-nowrap">
                         Rp {row.totalSubtotal.toLocaleString('id-ID')}
                       </td>
-                      <td className="py-4 px-6">
-                        <span className="text-sm font-extrabold text-[#6F4E37] font-mono">
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <span className="text-base font-extrabold text-[#6F4E37] font-mono">
                           Rp {row.totalCommission.toLocaleString('id-ID')}
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-right">
+                      <td className="py-4 px-5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setSelectedKapsterId(row.therapist.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#4A3323] bg-[#F5EDE2] border border-[#DFCEB8] hover:bg-[#6F4E37] hover:text-[#FCF9F4] hover:border-[#6F4E37] transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-sm font-bold text-[#4A3323] bg-[#F5EDE2] border border-[#DFCEB8] hover:bg-[#6F4E37] hover:text-[#FCF9F4] hover:border-[#6F4E37] transition-all cursor-pointer"
                         >
                           Detail
-                          <ChevronRight className="w-3.5 h-3.5" />
+                          <ChevronRight className="w-4 h-4" />
                         </button>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-xs text-[#6E5A4B] font-semibold">
+                    <td colSpan={6} className="py-10 text-center text-base text-[#6E5A4B] font-semibold">
                       Belum ada kapster yang terdaftar. Tambahkan kapster di menu Manajemen Staf &amp; Kapster.
                     </td>
                   </tr>
@@ -474,16 +474,16 @@ export default function KapsterCommissionView({
               {filteredSummaries.length > 0 && (
                 <tfoot>
                   <tr className="bg-[#FAF5EE] border-t-2 border-[#DFCEB8] font-bold">
-                    <td colSpan={2} className="py-3.5 px-6 text-xs text-[#141414] uppercase tracking-wider">
+                    <td colSpan={2} className="py-4 px-5 text-sm text-[#141414] uppercase tracking-wider">
                       Total Keseluruhan
                     </td>
-                    <td className="py-3.5 px-6 text-xs text-[#141414] font-mono">
+                    <td className="py-4 px-5 text-base text-[#141414] font-mono whitespace-nowrap">
                       {filteredSummaries.reduce((s, r) => s + r.totalJobs, 0)} Transaksi
                     </td>
-                    <td className="py-3.5 px-6 text-xs text-[#141414] font-mono">
+                    <td className="py-4 px-5 text-base text-[#141414] font-mono whitespace-nowrap">
                       Rp {filteredSummaries.reduce((s, r) => s + r.totalSubtotal, 0).toLocaleString('id-ID')}
                     </td>
-                    <td colSpan={2} className="py-3.5 px-6 text-sm font-extrabold text-[#6F4E37] font-mono">
+                    <td colSpan={2} className="py-4 px-5 text-base font-extrabold text-[#6F4E37] font-mono whitespace-nowrap">
                       Rp {filteredSummaries.reduce((s, r) => s + r.totalCommission, 0).toLocaleString('id-ID')}
                     </td>
                   </tr>
@@ -496,8 +496,8 @@ export default function KapsterCommissionView({
 
       {/* Info Notice for Legacy Transactions Without Kapster */}
       {unassignedTxsCount > 0 && (
-        <div className="bg-[#FCF9F4] p-4 rounded-2xl border border-[#DFCEB8] flex items-center gap-3 text-xs text-[#6E5A4B] font-semibold">
-          <Info className="w-4 h-4 text-[#6F4E37] shrink-0" />
+        <div className="bg-[#FCF9F4] p-4 rounded-2xl border border-[#DFCEB8] flex items-center gap-3 text-base text-[#6E5A4B] font-normal">
+          <Info className="w-5 h-5 text-[#6F4E37] shrink-0" />
           <span>
             Terdapat <strong className="text-[#141414]">{unassignedTxsCount} transaksi</strong> pada periode ini yang belum memiliki kapster (transaksi lama sebelum fitur pilih kapster aktif), sehingga tidak masuk ke komisi kapster mana pun.
           </span>
@@ -511,24 +511,25 @@ export default function KapsterCommissionView({
             className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
             onClick={() => setSelectedKapsterId(null)}
           />
-          <div className="relative w-full max-w-[500px] h-full bg-[#FCF9F4] shadow-premium-lg flex flex-col border-l border-[#DFCEB8] rounded-l-3xl overflow-hidden">
+          <div className="relative w-full md:max-w-[540px] h-full bg-[#FCF9F4] shadow-premium-lg flex flex-col border-l border-[#DFCEB8] rounded-t-3xl md:rounded-t-none md:rounded-l-3xl overflow-hidden">
             {/* Drawer Header */}
-            <div className="px-6 py-5 border-b border-[#DFCEB8] bg-[#FAF5EE] flex justify-between items-center">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#6F4E37] text-[#FCF9F4] flex items-center justify-center font-bold text-sm">
+            <div className="px-6 py-5 border-b border-[#DFCEB8] bg-[#FAF5EE] flex justify-between items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-[#6F4E37] text-[#FCF9F4] flex items-center justify-center font-bold text-base flex-shrink-0">
                   {selectedDetail.therapist.nama.charAt(0).toUpperCase()}
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#141414] font-display">{selectedDetail.therapist.nama}</h3>
-                  <p className="text-[11px] font-semibold text-[#6E5A4B]">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-[#141414] font-display truncate">{selectedDetail.therapist.nama}</h3>
+                  <p className="text-sm font-medium text-[#6E5A4B]">
                     Tarif Komisi: <strong className="text-[#6F4E37]">{selectedDetail.rate}%</strong> dari subtotal sebelum diskon
                   </p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Tutup rincian komisi"
                 onClick={() => setSelectedKapsterId(null)}
-                className="text-[#6E5A4B] hover:text-[#141414] p-1.5 rounded-full hover:bg-[#E8D8C3] transition-colors cursor-pointer"
+                className="text-[#6E5A4B] hover:text-[#141414] min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-[#E8D8C3] transition-colors cursor-pointer flex-shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -537,18 +538,18 @@ export default function KapsterCommissionView({
             {/* Summary Strip */}
             <div className="grid grid-cols-3 gap-3 px-6 py-4 border-b border-[#DFCEB8] bg-[#F5EDE2]/60 text-center">
               <div>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Kerja</span>
-                <span className="text-sm font-extrabold text-[#141414] font-mono">{selectedDetail.totalJobs}x</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Kerja</span>
+                <span className="text-base font-extrabold text-[#141414] font-mono">{selectedDetail.totalJobs}x</span>
               </div>
               <div>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Subtotal</span>
-                <span className="text-xs font-bold text-[#141414] font-mono">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Subtotal</span>
+                <span className="text-sm font-bold text-[#141414] font-mono">
                   Rp {selectedDetail.totalSubtotal.toLocaleString('id-ID')}
                 </span>
               </div>
               <div>
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Total Komisi</span>
-                <span className="text-xs font-extrabold text-[#6F4E37] font-mono">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Total Komisi</span>
+                <span className="text-sm font-extrabold text-[#6F4E37] font-mono">
                   Rp {selectedDetail.totalCommission.toLocaleString('id-ID')}
                 </span>
               </div>
@@ -570,29 +571,29 @@ export default function KapsterCommissionView({
                   return (
                     <div
                       key={tx.id}
-                      className="p-3.5 rounded-xl bg-[#FAF5EE] border border-[#DFCEB8] flex justify-between items-start gap-3"
+                      className="p-4 rounded-xl bg-[#FAF5EE] border border-[#DFCEB8] flex justify-between items-start gap-3"
                     >
                       <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Receipt className="w-3.5 h-3.5 text-[#6F4E37] shrink-0" />
-                          <span className="text-xs font-bold text-[#141414] truncate">{tx.customer_name}</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Receipt className="w-4 h-4 text-[#6F4E37] shrink-0" />
+                          <span className="text-base font-bold text-[#141414] truncate">{tx.customer_name}</span>
                           {tx.isOffline && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
                               Offline
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] font-semibold text-[#6E5A4B] font-mono">
+                        <p className="text-sm font-medium text-[#6E5A4B] font-mono">
                           {dateLabel} WIB · {tx.payment_method}
                         </p>
-                        <p className="text-[10px] font-semibold text-[#7A6758] font-mono">
+                        <p className="text-sm font-medium text-[#7A6758] font-mono">
                           Subtotal: Rp {tx.subtotal_before_discount.toLocaleString('id-ID')}
                           {tx.discount_amount > 0 && ` (Diskon Rp ${tx.discount_amount.toLocaleString('id-ID')})`}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Komisi</span>
-                        <span className="text-xs font-extrabold text-[#6F4E37] font-mono">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Komisi</span>
+                        <span className="text-base font-extrabold text-[#6F4E37] font-mono">
                           + Rp {txCommission.toLocaleString('id-ID')}
                         </span>
                       </div>
@@ -600,7 +601,7 @@ export default function KapsterCommissionView({
                   );
                 })
               ) : (
-                <div className="py-12 text-center text-xs text-[#6E5A4B] font-semibold">
+                <div className="py-12 text-center text-base text-[#6E5A4B] font-semibold">
                   Belum ada transaksi yang diselesaikan kapster ini pada periode terpilih.
                 </div>
               )}
@@ -611,7 +612,7 @@ export default function KapsterCommissionView({
               <button
                 type="button"
                 onClick={() => setSelectedKapsterId(null)}
-                className="px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-[10px] text-[#FCF9F4] bg-[#6F4E37] hover:bg-[#583C29] transition-all cursor-pointer"
+                className="min-h-[48px] px-5 py-2.5 rounded-xl font-bold uppercase tracking-wider text-sm text-[#FCF9F4] bg-[#6F4E37] hover:bg-[#583C29] transition-all cursor-pointer"
               >
                 Tutup Rincian
               </button>

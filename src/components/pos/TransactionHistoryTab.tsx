@@ -441,13 +441,13 @@ export default function TransactionHistoryTab({
   const is80mm = paperSize === '80mm';
 
   return (
-    <div className="space-y-4 overflow-y-auto flex-1 pr-0.5 pb-6" id="pos-transaction-history">
+    <div className="space-y-4 lg:overflow-y-auto flex-1 lg:pr-0.5 pb-6" id="pos-transaction-history">
       {/* Filter & Actions Bar */}
       <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 shadow-premium-sm space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B]">
-              <Calendar className="w-3.5 h-3.5 text-[#6F4E37]" />
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6E5A4B]">
+              <Calendar className="w-4 h-4 text-[#6F4E37]" />
               <span>Periode:</span>
             </div>
             <div className="flex flex-wrap gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8]">
@@ -456,7 +456,7 @@ export default function TransactionHistoryTab({
                   key={p.id}
                   type="button"
                   onClick={() => setPreset(p.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3.5 min-h-[44px] py-1.5 rounded-lg text-sm font-bold transition-all cursor-pointer ${
                     preset === p.id
                       ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
                       : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
@@ -470,19 +470,19 @@ export default function TransactionHistoryTab({
 
           <div className="flex items-center gap-2 flex-wrap justify-end">
             {isOwner && preset === 'custom' && (
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-base">
                 <input
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37]"
+                  className="min-h-[44px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-1.5 text-base font-medium text-[#141414] focus:outline-none focus:border-[#6F4E37]"
                 />
                 <span className="text-[#6E5A4B] font-bold">-</span>
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37]"
+                  className="min-h-[44px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-1.5 text-base font-medium text-[#141414] focus:outline-none focus:border-[#6F4E37]"
                 />
               </div>
             )}
@@ -490,9 +490,9 @@ export default function TransactionHistoryTab({
               type="button"
               onClick={fetchHistory}
               disabled={isLoading || !isOnline}
-              className="px-3 py-1.5 bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#E8D8C3] disabled:opacity-50 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#E8D8C3] disabled:opacity-50 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
               Refresh
             </button>
             {isOwner && (
@@ -500,9 +500,9 @@ export default function TransactionHistoryTab({
                 type="button"
                 onClick={handleExportCSV}
                 disabled={filteredRows.length === 0}
-                className="px-3.5 py-1.5 bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] disabled:opacity-50 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] disabled:opacity-50 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-4 h-4" />
                 CSV
               </button>
             )}
@@ -510,24 +510,25 @@ export default function TransactionHistoryTab({
         </div>
 
         {/* Search & Dropdown Filters */}
-        <div className="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-[#DFCEB8]/70">
-          <div className="relative flex-1">
-            <Search className="w-3.5 h-3.5 text-[#6E5A4B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-col md:flex-row gap-3 pt-3 border-t border-[#DFCEB8]/70">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[#6E5A4B] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Cari pelanggan, kapster, layanan, atau no. nota..."
-              className="w-full bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-2 pl-9 pr-3 text-xs font-semibold text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37]"
+              className="w-full min-h-[46px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-2.5 pl-10 pr-4 text-base font-medium text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37]"
             />
           </div>
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Filter className="w-3 h-3 text-[#6E5A4B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+            <div className="relative flex-1 sm:flex-initial">
+              <Filter className="w-4 h-4 text-[#6E5A4B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
+                aria-label="Filter metode pembayaran"
                 value={paymentFilter}
                 onChange={(e) => setPaymentFilter(e.target.value)}
-                className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl pl-7 pr-3 py-2 text-xs font-bold text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer"
+                className="w-full min-h-[46px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl pl-9 pr-4 py-2 text-base font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer"
               >
                 <option value="ALL">Semua Metode</option>
                 <option value="Cash">Tunai (Cash)</option>
@@ -536,9 +537,10 @@ export default function TransactionHistoryTab({
               </select>
             </div>
             <select
+              aria-label="Filter status transaksi"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3 py-2 text-xs font-bold text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer"
+              className="flex-1 sm:flex-initial min-h-[46px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2 text-base font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer"
             >
               <option value="ALL">Semua Status</option>
               <option value="Done">Lunas (Done)</option>
@@ -548,45 +550,45 @@ export default function TransactionHistoryTab({
         </div>
       </div>
 
-      {/* Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 flex items-center justify-between shadow-premium-sm">
+      {/* Summary Strip: 2 cols portrait, 3 cols landscape */}
+      <div className="grid grid-cols-1 md:grid-cols-2 @[820px]:grid-cols-3 gap-3.5">
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 flex items-center justify-between gap-3 shadow-premium-sm">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Transaksi Lunas</span>
-            <span className="text-base font-extrabold text-[#141414] font-mono">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Transaksi Lunas</span>
+            <span className="text-lg font-extrabold text-[#141414] font-mono">
               Rp {summary.totalDoneAmount.toLocaleString('id-ID')}
             </span>
           </div>
-          <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-lg bg-[#F5EDE2] text-[#6F4E37] border border-[#DFCEB8]">
+          <span className="text-sm font-bold font-mono px-3 py-1 rounded-lg bg-[#F5EDE2] text-[#6F4E37] border border-[#DFCEB8] shrink-0">
             {summary.doneCount} Nota
           </span>
         </div>
 
         <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 flex items-center justify-between shadow-premium-sm">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Tunai vs Non-Tunai</span>
-            <span className="text-xs font-bold text-[#141414] font-mono">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Tunai vs Non-Tunai</span>
+            <span className="text-base font-bold text-[#141414] font-mono block">
               Cash Rp {summary.totalCash.toLocaleString('id-ID')}
             </span>
-            <span className="text-[10px] font-semibold text-[#6E5A4B] block font-mono">
+            <span className="text-sm font-semibold text-[#6E5A4B] block font-mono">
               QRIS/Transfer Rp {summary.totalNonCash.toLocaleString('id-ID')}
             </span>
           </div>
         </div>
 
-        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 flex items-center justify-between shadow-premium-sm">
+        <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 flex items-center justify-between shadow-premium-sm md:col-span-2 @[820px]:col-span-1">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E5A4B] block">Transaksi Void</span>
-            <span className="text-base font-extrabold text-red-600 font-mono">{summary.voidCount} Nota</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Transaksi Void</span>
+            <span className="text-lg font-extrabold text-red-600 font-mono">{summary.voidCount} Nota</span>
           </div>
-          <span className="text-[10px] font-semibold text-[#7A6758]">
+          <span className="text-xs font-semibold text-[#7A6758]">
             {isOwner ? 'Akses Owner' : 'Mode Kasir'}
           </span>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-xs font-bold text-red-700">
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-base font-bold text-red-700">
           {errorMsg}
         </div>
       )}
@@ -597,19 +599,19 @@ export default function TransactionHistoryTab({
           {isLoading ? (
             <div className="py-14 flex flex-col items-center justify-center gap-2 text-[#6E5A4B]">
               <RefreshCw className="w-6 h-6 animate-spin text-[#6F4E37]" />
-              <span className="text-xs font-bold">Memuat riwayat transaksi...</span>
+              <span className="text-base font-bold">Memuat riwayat transaksi...</span>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-base">
               <thead>
                 <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B]">
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Waktu / Nota</th>
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Pelanggan &amp; Layanan</th>
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Kapster</th>
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Metode</th>
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Total</th>
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider">Status</th>
-                  <th className="py-3 px-4 text-[10px] font-bold uppercase tracking-wider text-right">Aksi</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Waktu / Nota</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Pelanggan &amp; Layanan</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Kapster</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Metode</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Total</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Status</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DFCEB8]/60">
@@ -630,26 +632,26 @@ export default function TransactionHistoryTab({
                     return (
                       <tr key={row.id} className="hover:bg-[#FAF5EE] transition-colors">
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="font-bold text-[#141414] font-mono block">
+                          <span className="font-bold text-[#141414] font-mono block text-sm">
                             {dateStr}, {timeStr}
                           </span>
-                          <span className="text-[10px] text-[#7A6758] font-mono">
+                          <span className="text-xs text-[#7A6758] font-mono">
                             #{row.id.substring(0, 8).toUpperCase()}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 max-w-[260px]">
-                          <p className="font-bold text-[#141414] truncate">{row.customer_name}</p>
-                          <p className="text-[11px] text-[#6E5A4B] truncate mt-0.5">
+                          <p className="font-bold text-[#141414] truncate text-base">{row.customer_name}</p>
+                          <p className="text-sm text-[#6E5A4B] truncate mt-0.5">
                             {row.items.length > 0
                               ? row.items.map((it) => `${it.nama_layanan}${it.quantity > 1 ? ` x${it.quantity}` : ''}`).join(', ')
                               : 'Layanan Barbershop'}
                           </p>
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-[#4A3323] whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-semibold text-[#4A3323] whitespace-nowrap text-base">
                           {row.therapist_name}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
+                          <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
                             {row.payment_method === 'Cash'
                               ? 'Tunai'
                               : row.payment_method === 'Bank Transfer'
@@ -658,26 +660,26 @@ export default function TransactionHistoryTab({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap font-mono">
-                          <span className={`font-extrabold ${row.status === 'Voided' ? 'line-through text-[#9C8B7A]' : 'text-[#141414]'}`}>
+                          <span className={`font-extrabold text-base ${row.status === 'Voided' ? 'line-through text-[#9C8B7A]' : 'text-[#141414]'}`}>
                             Rp {row.total_amount.toLocaleString('id-ID')}
                           </span>
                           {row.discount_amount > 0 && (
-                            <span className="block text-[9px] text-emerald-700 font-semibold">
+                            <span className="block text-xs text-emerald-700 font-semibold">
                               Diskon Rp {row.discount_amount.toLocaleString('id-ID')}
                             </span>
                           )}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {row.isOffline ? (
-                            <span className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200">
+                            <span className="px-2.5 py-1 rounded-md text-xs font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200">
                               Antrean Offline
                             </span>
                           ) : row.status === 'Voided' ? (
-                            <span className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase bg-red-50 text-red-700 border border-red-200">
+                            <span className="px-2.5 py-1 rounded-md text-xs font-bold uppercase bg-red-50 text-red-700 border border-red-200">
                               Voided
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-md text-[9px] font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="px-2.5 py-1 rounded-md text-xs font-bold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Lunas
                             </span>
                           )}
@@ -690,9 +692,9 @@ export default function TransactionHistoryTab({
                               setShowVoidBox(false);
                               setVoidReason('');
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#6F4E37] hover:text-[#FCF9F4] hover:border-[#6F4E37] transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-xl text-sm font-bold bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#6F4E37] hover:text-[#FCF9F4] hover:border-[#6F4E37] transition-all cursor-pointer"
                           >
-                            <Receipt className="w-3.5 h-3.5" />
+                            <Receipt className="w-4 h-4" />
                             Struk
                           </button>
                         </td>
@@ -701,7 +703,7 @@ export default function TransactionHistoryTab({
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-xs font-semibold text-[#6E5A4B]">
+                    <td colSpan={7} className="py-12 text-center text-base font-semibold text-[#6E5A4B]">
                       Belum ada transaksi pada periode atau filter yang dipilih.
                     </td>
                   </tr>
@@ -723,30 +725,31 @@ export default function TransactionHistoryTab({
 
           <div
             className={`relative bg-[#FCF9F4] text-[#141414] ${
-              is80mm ? 'max-w-md' : 'max-w-sm'
-            } w-full rounded-3xl p-6 shadow-premium-lg border border-[#DFCEB8] max-h-[90vh] overflow-y-auto transition-all duration-200`}
+              is80mm ? 'max-w-lg' : 'max-w-md'
+            } w-full rounded-3xl p-6 shadow-premium-lg border border-[#DFCEB8] max-h-[92vh] overflow-y-auto transition-all duration-200`}
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between no-print mb-3">
               <div>
-                <h3 className="text-sm font-bold text-[#141414] font-display">Detail &amp; Cetak Ulang Struk</h3>
-                <p className="text-[10px] font-semibold text-[#6E5A4B] font-mono">
+                <h3 className="text-base font-bold text-[#141414] font-display">Detail &amp; Cetak Ulang Struk</h3>
+                <p className="text-xs font-semibold text-[#6E5A4B] font-mono">
                   Nota #{selectedTx.id.substring(0, 8).toUpperCase()}
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="Tutup modal struk"
                 onClick={() => setSelectedTx(null)}
-                className="text-[#6E5A4B] hover:text-[#141414] p-1 rounded-full hover:bg-[#E8D8C3] cursor-pointer"
+                className="text-[#6E5A4B] hover:text-[#141414] min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-[#E8D8C3] cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Paper Size Selector */}
             <div className="mb-4 w-full bg-[#EFE3D3] border border-[#DFCEB8] rounded-2xl p-1.5 flex items-center gap-1.5 no-print">
-              <div className="flex items-center gap-1.5 px-2 text-[10px] font-bold text-[#4A3323] uppercase tracking-wider shrink-0">
-                <Printer className="w-3.5 h-3.5 text-[#6F4E37]" />
+              <div className="flex items-center gap-1.5 px-2.5 text-xs font-bold text-[#4A3323] uppercase tracking-wider shrink-0">
+                <Printer className="w-4 h-4 text-[#6F4E37]" />
                 <span>Kertas</span>
               </div>
               {(['58mm', '80mm'] as PaperSize[]).map((size) => (
@@ -754,7 +757,7 @@ export default function TransactionHistoryTab({
                   key={size}
                   type="button"
                   onClick={() => handlePaperSizeChange(size)}
-                  className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex-1 min-h-[44px] py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
                     paperSize === size
                       ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
                       : 'bg-[#FCF9F4] text-[#6E5A4B] hover:bg-[#F5EDE2] hover:text-[#141414]'
@@ -938,11 +941,11 @@ export default function TransactionHistoryTab({
             </div>
 
             {/* Modal Actions */}
-            <div className="mt-5 flex flex-col gap-2 no-print">
+            <div className="mt-5 flex flex-col gap-2.5 no-print">
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="w-full bg-[#6F4E37] text-[#FCF9F4] font-bold uppercase tracking-wider text-xs py-3 rounded-xl hover:bg-[#583C29] shadow-premium-sm cursor-pointer flex justify-center items-center gap-2"
+                className="w-full min-h-[48px] bg-[#6F4E37] text-[#FCF9F4] font-bold uppercase tracking-wider text-sm py-3 rounded-xl hover:bg-[#583C29] shadow-premium-sm cursor-pointer flex justify-center items-center gap-2"
               >
                 <Printer className="w-4 h-4" />
                 Cetak Ulang Struk ({paperSize})
@@ -953,26 +956,26 @@ export default function TransactionHistoryTab({
                   <button
                     type="button"
                     onClick={() => setShowVoidBox(true)}
-                    className="w-full bg-red-50 text-red-700 font-bold uppercase tracking-wider text-[10px] py-2.5 rounded-xl hover:bg-red-100 border border-red-200 cursor-pointer flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[46px] bg-red-50 text-red-700 font-bold uppercase tracking-wider text-xs py-2.5 rounded-xl hover:bg-red-100 border border-red-200 cursor-pointer flex items-center justify-center gap-1.5"
                   >
-                    <Ban className="w-3.5 h-3.5" />
+                    <Ban className="w-4 h-4" />
                     Void Transaksi (Pembatalan)
                   </button>
                 ) : (
-                  <div className="bg-red-50/70 border border-red-200 rounded-2xl p-3 space-y-2.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-red-700">Alasan Void Transaksi:</p>
+                  <div className="bg-red-50/70 border border-red-200 rounded-2xl p-3.5 space-y-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-red-700">Alasan Void Transaksi:</p>
                     <input
                       type="text"
                       value={voidReason}
                       onChange={(e) => setVoidReason(e.target.value)}
                       placeholder="Contoh: Salah input layanan / pelanggan batal..."
-                      className="w-full text-xs p-2.5 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-semibold"
+                      className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-medium"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => setShowVoidBox(false)}
-                        className="flex-1 bg-[#FCF9F4] border border-[#DFCEB8] text-[#4A3323] font-bold uppercase text-[9px] py-2 rounded-xl cursor-pointer"
+                        className="flex-1 min-h-[44px] bg-[#FCF9F4] border border-[#DFCEB8] text-[#4A3323] font-bold uppercase text-xs py-2 rounded-xl cursor-pointer"
                       >
                         Batal
                       </button>
@@ -980,7 +983,7 @@ export default function TransactionHistoryTab({
                         type="button"
                         onClick={handleVoidSelected}
                         disabled={isVoiding || !voidReason.trim()}
-                        className="flex-1 bg-red-600 text-white font-bold uppercase text-[9px] py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
+                        className="flex-1 min-h-[44px] bg-red-600 text-white font-bold uppercase text-xs py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
                       >
                         {isVoiding ? 'Memproses...' : 'Konfirmasi Void'}
                       </button>
@@ -992,7 +995,7 @@ export default function TransactionHistoryTab({
               <button
                 type="button"
                 onClick={() => setSelectedTx(null)}
-                className="w-full bg-[#F5EDE2] text-[#141414] border border-[#DFCEB8] font-bold uppercase tracking-wider text-xs py-2.5 rounded-xl hover:bg-[#E8D8C3] cursor-pointer"
+                className="w-full min-h-[48px] bg-[#F5EDE2] text-[#141414] border border-[#DFCEB8] font-bold uppercase tracking-wider text-sm py-3 rounded-xl hover:bg-[#E8D8C3] cursor-pointer"
               >
                 Tutup
               </button>
