@@ -12,7 +12,9 @@ import {
   Phone,
   Instagram,
   MapPin,
-  Filter
+  Filter,
+  KeyRound,
+  AlertCircle
 } from 'lucide-react';
 import { CashShift, Customer, Therapist, Treatment } from '../../types';
 
@@ -40,6 +42,7 @@ interface HistoryTransaction {
   total_amount: number;
   discount_amount: number;
   void_reason?: string | null;
+  void_approved_by_name?: string | null;
   items: HistoryTxItem[];
   isOffline?: boolean;
 }
@@ -148,6 +151,8 @@ export default function TransactionHistoryTab({
   });
   const [showVoidBox, setShowVoidBox] = useState(false);
   const [voidReason, setVoidReason] = useState('');
+  const [voidPin, setVoidPin] = useState('');
+  const [voidError, setVoidError] = useState<string | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
 
   const handlePaperSizeChange = (size: PaperSize) => {
@@ -186,6 +191,8 @@ export default function TransactionHistoryTab({
           total_amount,
           discount_amount,
           void_reason,
+          void_approved_by,
+          approver:users!transactions_void_approved_by_fkey ( nama_lengkap ),
           customers ( nama_lengkap ),
           therapists ( nama ),
           cash_shifts ( operator_name ),
@@ -213,6 +220,7 @@ export default function TransactionHistoryTab({
         const custJoin = Array.isArray(row.customers) ? row.customers[0] : row.customers;
         const therJoin = Array.isArray(row.therapists) ? row.therapists[0] : row.therapists;
         const shiftJoin = Array.isArray(row.cash_shifts) ? row.cash_shifts[0] : row.cash_shifts;
+        const approverJoin = Array.isArray(row.approver) ? row.approver[0] : row.approver;
 
         const items: HistoryTxItem[] = (row.transaction_items || []).map((it: any) => {
           const svcJoin = Array.isArray(it.services) ? it.services[0] : it.services;
@@ -237,6 +245,7 @@ export default function TransactionHistoryTab({
           total_amount: Number(row.total_amount) || 0,
           discount_amount: Number(row.discount_amount) || 0,
           void_reason: row.void_reason || null,
+          void_approved_by_name: approverJoin?.nama_lengkap || null,
           items
         };
       });
@@ -348,24 +357,34 @@ export default function TransactionHistoryTab({
   const handleVoidSelected = async () => {
     if (!selectedTx || !voidReason.trim() || selectedTx.isOffline) return;
     if (!isOnline) {
-      alert('Anda sedang offline. Void transaksi hanya dapat dilakukan saat online.');
+      setVoidError('Anda sedang offline. Void transaksi hanya dapat dilakukan saat online.');
       return;
     }
 
+    const cleanPin = voidPin.replace(/\D/g, '');
+    if (!isOwner && cleanPin.length !== 6) {
+      setVoidError('Masukkan PIN atau Kode Void 6 digit dari Owner.');
+      return;
+    }
+
+    setVoidError(null);
     setIsVoiding(true);
     try {
       const { supabase } = await import('../../lib/supabaseClient');
-      const { error } = await supabase
-        .from('transactions')
-        .update({
-          status: 'Voided',
-          voided_by: currentUser?.id || 'd0000000-0000-0000-0000-000000000001',
-          voided_at: new Date().toISOString(),
-          void_reason: voidReason.trim()
-        })
-        .eq('id', selectedTx.id);
+      const { data, error } = await supabase.rpc('void_transaction_with_pin', {
+        p_tx_id: selectedTx.id,
+        p_reason: voidReason.trim(),
+        p_pin: isOwner ? null : cleanPin,
+        p_actor_id: currentUser?.id || null
+      });
 
       if (error) throw error;
+      const res = Array.isArray(data) ? data[0] : data;
+      if (!res?.success) {
+        setVoidError(res?.message || 'Otorisasi void ditolak.');
+        setVoidPin('');
+        return;
+      }
 
       // Sync active shift expected_cash if voided tx was Cash in active shift
       if (
@@ -377,10 +396,20 @@ export default function TransactionHistoryTab({
         await onVoidCashInActiveShift(selectedTx.total_amount);
       }
 
+      const trimmedReason = voidReason.trim();
       setShowVoidBox(false);
       setVoidReason('');
+      setVoidPin('');
+      setVoidError(null);
       setSelectedTx((prev) =>
-        prev ? { ...prev, status: 'Voided', void_reason: voidReason.trim() } : null
+        prev
+          ? {
+              ...prev,
+              status: 'Voided',
+              void_reason: trimmedReason,
+              void_approved_by_name: res.approved_by_name || prev.void_approved_by_name
+            }
+          : null
       );
 
       if (typeof window !== 'undefined') {
@@ -390,7 +419,7 @@ export default function TransactionHistoryTab({
       await fetchHistory();
     } catch (err: any) {
       console.error('[TransactionHistory] Failed to void tx:', err);
-      alert(err?.message || 'Gagal melakukan void transaksi.');
+      setVoidError(err?.message || 'Gagal melakukan void transaksi.');
     } finally {
       setIsVoiding(false);
     }
@@ -691,6 +720,8 @@ export default function TransactionHistoryTab({
                               setSelectedTx(row);
                               setShowVoidBox(false);
                               setVoidReason('');
+                              setVoidPin('');
+                              setVoidError(null);
                             }}
                             className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-xl text-sm font-bold bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#6F4E37] hover:text-[#FCF9F4] hover:border-[#6F4E37] transition-all cursor-pointer"
                           >
@@ -927,8 +958,11 @@ export default function TransactionHistoryTab({
                 </div>
 
                 {selectedTx.void_reason && (
-                  <div className="border-t border-zinc-900 border-dotted mt-2 pt-1.5 text-[8px] font-mono text-zinc-800">
-                    Alasan Void: {selectedTx.void_reason}
+                  <div className="border-t border-zinc-900 border-dotted mt-2 pt-1.5 text-[8px] font-mono text-zinc-800 space-y-0.5">
+                    <div>Alasan Void: {selectedTx.void_reason}</div>
+                    {selectedTx.void_approved_by_name && (
+                      <div>Disetujui: {selectedTx.void_approved_by_name}</div>
+                    )}
                   </div>
                 )}
 
@@ -962,19 +996,64 @@ export default function TransactionHistoryTab({
                     Void Transaksi (Pembatalan)
                   </button>
                 ) : (
-                  <div className="bg-red-50/70 border border-red-200 rounded-2xl p-3.5 space-y-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-red-700">Alasan Void Transaksi:</p>
-                    <input
-                      type="text"
-                      value={voidReason}
-                      onChange={(e) => setVoidReason(e.target.value)}
-                      placeholder="Contoh: Salah input layanan / pelanggan batal..."
-                      className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-medium"
-                    />
+                  <div className="bg-red-50/70 border border-red-200 rounded-2xl p-4 space-y-3">
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-red-700">Alasan Void Transaksi:</p>
+                      <input
+                        type="text"
+                        value={voidReason}
+                        onChange={(e) => {
+                          setVoidReason(e.target.value);
+                          if (voidError) setVoidError(null);
+                        }}
+                        placeholder="Contoh: Salah input layanan / pelanggan batal..."
+                        className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-medium"
+                      />
+                    </div>
+
+                    {isOwner ? (
+                      <p className="text-xs font-semibold text-[#4A3323] bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl px-3 py-2">
+                        Mode Owner/Manager: Void akan langsung disetujui atas nama akun Anda.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold uppercase tracking-wider text-red-700 flex items-center gap-1.5">
+                          <KeyRound className="w-3.5 h-3.5" />
+                          PIN / Kode Persetujuan Owner (6 Digit):
+                        </label>
+                        <input
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={voidPin}
+                          onChange={(e) => {
+                            setVoidPin(e.target.value.replace(/\D/g, '').slice(0, 6));
+                            if (voidError) setVoidError(null);
+                          }}
+                          placeholder="••••••"
+                          className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-mono tracking-[0.25em] placeholder:text-[#9C8B7A]"
+                        />
+                        <p className="text-xs text-[#6E5A4B] leading-snug">
+                          Minta Owner mengetik PIN tetap di perangkat ini atau kirim Kode 1× Pakai (5 menit) dari menu Pengaturan Owner.
+                        </p>
+                      </div>
+                    )}
+
+                    {voidError && (
+                      <div className="p-2.5 rounded-xl bg-red-100 border border-red-300 text-red-800 text-xs font-bold flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                        <span>{voidError}</span>
+                      </div>
+                    )}
+
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        onClick={() => setShowVoidBox(false)}
+                        onClick={() => {
+                          setShowVoidBox(false);
+                          setVoidPin('');
+                          setVoidError(null);
+                        }}
                         className="flex-1 min-h-[44px] bg-[#FCF9F4] border border-[#DFCEB8] text-[#4A3323] font-bold uppercase text-xs py-2 rounded-xl cursor-pointer"
                       >
                         Batal
@@ -982,7 +1061,11 @@ export default function TransactionHistoryTab({
                       <button
                         type="button"
                         onClick={handleVoidSelected}
-                        disabled={isVoiding || !voidReason.trim()}
+                        disabled={
+                          isVoiding ||
+                          !voidReason.trim() ||
+                          (!isOwner && voidPin.replace(/\D/g, '').length !== 6)
+                        }
                         className="flex-1 min-h-[44px] bg-red-600 text-white font-bold uppercase text-xs py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
                       >
                         {isVoiding ? 'Memproses...' : 'Konfirmasi Void'}

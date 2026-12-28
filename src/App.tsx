@@ -47,6 +47,7 @@ const UserManagementView = lazy(() => import('./components/UserManagementView'))
 const KapsterCommissionView = lazy(() => import('./components/KapsterCommissionView'));
 const WalkinQueueView = lazy(() => import('./components/WalkinQueueView'));
 const QueueInspector = lazy(() => import('./components/QueueInspector'));
+const VoidAuthCard = lazy(() => import('./components/VoidAuthCard'));
 
 import { useAuth } from './hooks/useAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -2187,6 +2188,17 @@ export default function App() {
                 </h2>
                 <p className="text-base font-medium text-[#6E5A4B] mt-1">Configure offline preferences, view local IndexedDB queues, and inspect Supabase trigger configurations.</p>
               </div>
+
+              {/* Otorisasi Void (Khusus Owner/Manager — tanpa tab Sidebar baru) */}
+              {userRole === 'Owner/Manager' && (
+                <Suspense fallback={
+                  <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl p-6 text-center shadow-sm">
+                    <p className="text-base text-[#6E5A4B] font-semibold">Memuat Pengaturan Otorisasi Void...</p>
+                  </div>
+                }>
+                  <VoidAuthCard ownerId={currentUser.id} isOnline={isOnline} />
+                </Suspense>
+              )}
 
               {/* Network, Role and General System state card */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

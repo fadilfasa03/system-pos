@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle, FileText, Phone, Instagram, MapPin, Scissors, Wallet, RotateCcw, Printer } from 'lucide-react';
+import { CheckCircle, FileText, Phone, Instagram, MapPin, Scissors, Wallet, RotateCcw, Printer, KeyRound, AlertCircle } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
 
 type ReceiptPaperSize = '58mm' | '80mm';
@@ -26,6 +26,10 @@ interface ReceiptModalProps {
   setShowVoidInput: (show: boolean) => void;
   voidReason: string;
   setVoidReason: (reason: string) => void;
+  voidPin?: string;
+  setVoidPin?: (pin: string) => void;
+  voidError?: string | null;
+  userRole?: string;
   handleVoidTransaction: () => void;
   isVoiding: boolean;
 }
@@ -51,6 +55,10 @@ export default function ReceiptModal({
   setShowVoidInput,
   voidReason,
   setVoidReason,
+  voidPin = '',
+  setVoidPin,
+  voidError = null,
+  userRole = 'Kasir/Front Desk',
   handleVoidTransaction,
   isVoiding,
 }: ReceiptModalProps) {
@@ -390,15 +398,50 @@ export default function ReceiptModal({
               Void Transaksi (Pembatalan)
             </button>
           ) : (
-            <div className="bg-red-50/70 border border-red-200 rounded-2xl p-4 space-y-3 mt-1">
-              <p className="text-xs font-bold uppercase tracking-wider text-red-700 text-left">Alasan Void Transaksi:</p>
-              <input
-                type="text"
-                value={voidReason}
-                onChange={(e) => setVoidReason(e.target.value)}
-                placeholder="Contoh: Salah input harga / Salah item..."
-                className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-medium placeholder:text-[#9C8B7A]"
-              />
+            <div className="bg-red-50/70 border border-red-200 rounded-2xl p-4 space-y-3 mt-1 text-left">
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-red-700">Alasan Void Transaksi:</p>
+                <input
+                  type="text"
+                  value={voidReason}
+                  onChange={(e) => setVoidReason(e.target.value)}
+                  placeholder="Contoh: Salah input harga / Salah item..."
+                  className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-medium placeholder:text-[#9C8B7A]"
+                />
+              </div>
+
+              {userRole === 'Owner/Manager' ? (
+                <p className="text-xs font-semibold text-[#4A3323] bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl px-3 py-2">
+                  Mode Owner/Manager: Void akan langsung disetujui atas nama akun Anda.
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-red-700 flex items-center gap-1.5">
+                    <KeyRound className="w-3.5 h-3.5" />
+                    PIN / Kode Persetujuan Owner (6 Digit):
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={voidPin}
+                    onChange={(e) => setVoidPin && setVoidPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    className="w-full min-h-[48px] text-base p-3 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-[#6F4E37] text-[#141414] font-mono tracking-[0.25em] placeholder:text-[#9C8B7A]"
+                  />
+                  <p className="text-xs text-[#6E5A4B] leading-snug">
+                    Minta Owner mengetik PIN tetap di perangkat ini atau kirim Kode 1× Pakai (5 menit) dari menu Pengaturan Owner.
+                  </p>
+                </div>
+              )}
+
+              {voidError && (
+                <div className="p-2.5 rounded-xl bg-red-100 border border-red-300 text-red-800 text-xs font-bold flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{voidError}</span>
+                </div>
+              )}
+
               <div className="flex gap-2 font-sans">
                 <button
                   type="button"
@@ -410,7 +453,11 @@ export default function ReceiptModal({
                 <button
                   type="button"
                   onClick={handleVoidTransaction}
-                  disabled={isVoiding || !voidReason.trim()}
+                  disabled={
+                    isVoiding ||
+                    !voidReason.trim() ||
+                    (userRole !== 'Owner/Manager' && voidPin.replace(/\D/g, '').length !== 6)
+                  }
                   className="flex-1 min-h-[44px] bg-red-600 text-white font-bold uppercase tracking-wider text-xs py-2 rounded-xl cursor-pointer hover:bg-red-700 disabled:opacity-50"
                 >
                   {isVoiding ? 'Memproses...' : 'Konfirmasi'}

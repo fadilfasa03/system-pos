@@ -163,6 +163,8 @@ export default function POSTerminalView({
   // Void Flow States
   const [lastTransactionId, setLastTransactionId] = useState<string | null>(null);
   const [voidReason, setVoidReason] = useState('');
+  const [voidPin, setVoidPin] = useState('');
+  const [voidError, setVoidError] = useState<string | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
   const [showVoidInput, setShowVoidInput] = useState(false);
 
@@ -908,6 +910,8 @@ export default function POSTerminalView({
     setActiveWalkinQueueId(undefined);
     setLastTransactionId(null);
     setVoidReason('');
+    setVoidPin('');
+    setVoidError(null);
     setShowVoidInput(false);
   };
 
@@ -940,52 +944,69 @@ export default function POSTerminalView({
 
   const handleVoidTransaction = async () => {
     if (!lastTransactionId || !voidReason.trim()) return;
+    const isOwnerRole = userRole === 'Owner/Manager';
+    const cleanPin = voidPin.replace(/\D/g, '');
+    if (!isOwnerRole && cleanPin.length !== 6) {
+      setVoidError('Masukkan PIN atau Kode Void 6 digit dari Owner.');
+      return;
+    }
+
+    setVoidError(null);
     setIsVoiding(true);
     try {
-      if (isOnline) {
-        const { supabase } = await import('../lib/supabaseClient');
-        const { error } = await supabase.from('transactions').update({
-          status: 'Voided',
-          voided_by: currentUser?.id || 'd0000000-0000-0000-0000-000000000001',
-          voided_at: new Date().toISOString(),
-          void_reason: voidReason
-        }).eq('id', lastTransactionId);
-
-        if (error) throw error;
-
-        // Roll back active shift expected_cash when a Cash transaction is voided
-        if (paymentMethod === 'Cash' && activeShift?.id) {
-          const startingCash = Number(activeShift.starting_cash) || 0;
-          const nextExpectedCash = Math.max(
-            startingCash,
-            (Number(activeShift.expected_cash) || startingCash) - grandTotal
-          );
-          const updatedShift: CashShift = {
-            ...activeShift,
-            expected_cash: nextExpectedCash
-          };
-          setActiveShift(updatedShift);
-          await saveActiveShift(updatedShift);
-          await supabase
-            .from('cash_shifts')
-            .update({ expected_cash: nextExpectedCash })
-            .eq('id', activeShift.id);
-        }
-
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('shift-updated'));
-          window.dispatchEvent(new CustomEvent('global-sync-complete'));
-        }
-        alert('Transaksi berhasil di-void.');
-      } else {
-        alert('Anda sedang offline. Void hanya dapat dilakukan secara online.');
+      if (!isOnline) {
+        setVoidError('Anda sedang offline. Void hanya dapat dilakukan secara online.');
+        return;
       }
-    } catch (err) {
+
+      const { supabase } = await import('../lib/supabaseClient');
+      const { data, error } = await supabase.rpc('void_transaction_with_pin', {
+        p_tx_id: lastTransactionId,
+        p_reason: voidReason.trim(),
+        p_pin: isOwnerRole ? null : cleanPin,
+        p_actor_id: currentUser?.id || null
+      });
+
+      if (error) throw error;
+      const res = Array.isArray(data) ? data[0] : data;
+      if (!res?.success) {
+        setVoidError(res?.message || 'Otorisasi void ditolak.');
+        setVoidPin('');
+        return;
+      }
+
+      // Roll back active shift expected_cash when a Cash transaction is voided
+      if (paymentMethod === 'Cash' && activeShift?.id) {
+        const startingCash = Number(activeShift.starting_cash) || 0;
+        const nextExpectedCash = Math.max(
+          startingCash,
+          (Number(activeShift.expected_cash) || startingCash) - grandTotal
+        );
+        const updatedShift: CashShift = {
+          ...activeShift,
+          expected_cash: nextExpectedCash
+        };
+        setActiveShift(updatedShift);
+        await saveActiveShift(updatedShift);
+        await supabase
+          .from('cash_shifts')
+          .update({ expected_cash: nextExpectedCash })
+          .eq('id', activeShift.id);
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('shift-updated'));
+        window.dispatchEvent(new CustomEvent('global-sync-complete'));
+      }
+
+      const approverLabel = res.approved_by_name ? ` (Disetujui: ${res.approved_by_name})` : '';
+      alert(`Transaksi berhasil di-void${approverLabel}.`);
+      handleCloseReceipt();
+    } catch (err: any) {
       console.error('Failed to void transaction:', err);
-      alert('Gagal melakukan void transaksi.');
+      setVoidError(err?.message || 'Gagal melakukan void transaksi.');
     } finally {
       setIsVoiding(false);
-      handleCloseReceipt();
     }
   };
 
@@ -1322,9 +1343,23 @@ export default function POSTerminalView({
         activeDiscount={activeDiscount}
         grandTotal={grandTotal}
         showVoidInput={showVoidInput}
-        setShowVoidInput={setShowVoidInput}
+        setShowVoidInput={(show) => {
+          setShowVoidInput(show);
+          setVoidError(null);
+          if (!show) setVoidPin('');
+        }}
         voidReason={voidReason}
-        setVoidReason={setVoidReason}
+        setVoidReason={(val) => {
+          setVoidReason(val);
+          if (voidError) setVoidError(null);
+        }}
+        voidPin={voidPin}
+        setVoidPin={(val) => {
+          setVoidPin(val);
+          if (voidError) setVoidError(null);
+        }}
+        voidError={voidError}
+        userRole={userRole}
         handleVoidTransaction={handleVoidTransaction}
         isVoiding={isVoiding}
       />
