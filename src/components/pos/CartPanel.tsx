@@ -17,6 +17,7 @@ interface CartPanelProps {
   therapists: Therapist[];
   selectedTherapistId: string;
   setSelectedTherapistId: (id: string) => void;
+  hasServiceInCart?: boolean;
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
   isCheckingOut?: boolean;
@@ -49,6 +50,7 @@ export default function CartPanel({
   therapists,
   selectedTherapistId,
   setSelectedTherapistId,
+  hasServiceInCart = true,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
   isCheckingOut = false,
@@ -117,6 +119,11 @@ export default function CartPanel({
           <label htmlFor="pos-kapster-select" className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] flex items-center gap-1.5 shrink-0">
             <Scissors className="w-4 h-4 text-[#6F4E37]" />
             <span>Kapster</span>
+            {cart.length > 0 && !hasServiceInCart && (
+              <span className="text-[10px] font-bold normal-case tracking-normal text-[#7A6758] bg-[#F2E7D8] border border-[#DFCEB8] px-1.5 py-0.5 rounded-md">
+                Opsional (Ritel)
+              </span>
+            )}
           </label>
           <select
             id="pos-kapster-select"
@@ -124,12 +131,14 @@ export default function CartPanel({
             onChange={(e) => setSelectedTherapistId(e.target.value)}
             disabled={isCheckingOut}
             className={`w-full sm:flex-1 sm:max-w-[230px] min-h-[44px] text-base font-semibold bg-[#FCF9F4] px-3 py-2 rounded-xl border text-[#141414] focus:outline-none focus:border-[#6F4E37] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-              therapists.some(t => t.is_active) && !selectedTherapistId
+              hasServiceInCart && therapists.some(t => t.is_active) && !selectedTherapistId
                 ? 'border-[#6F4E37]/60'
                 : 'border-[#DFCEB8]'
             }`}
           >
-            <option value="">-- Pilih Kapster --</option>
+            <option value="">
+              {cart.length > 0 && !hasServiceInCart ? '-- Tanpa Kapster (Ritel) --' : '-- Pilih Kapster --'}
+            </option>
             {therapists.filter((t) => t.is_active).map((t) => (
               <option key={t.id} value={t.id}>{t.nama}</option>
             ))}
@@ -143,7 +152,14 @@ export default function CartPanel({
           cart.map((item) => (
             <div key={item.treatment.id} className="flex justify-between items-center gap-2 border-b border-[#E8D8C3] pb-3">
               <div className="flex-1 min-w-0 pr-1">
-                <h4 className="text-base font-bold text-[#141414] leading-snug">{item.treatment.nama_layanan}</h4>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h4 className="text-base font-bold text-[#141414] leading-snug">{item.treatment.nama_layanan}</h4>
+                  {item.treatment.item_type === 'retail' && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#141414] text-[#E8D8C3]">
+                      Ritel
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-[#7A6758] mt-0.5 font-medium">
                   {item.quantity} x Rp {item.treatment.harga_jual.toLocaleString('id-ID')}
                 </p>

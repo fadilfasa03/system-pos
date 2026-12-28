@@ -18,6 +18,7 @@ type OfflineVerificationMode = 'sender' | 'photo';
 interface POSTerminalViewProps {
   treatments: Treatment[];
   onAddTransaction: (amount: number, updatedCustomersList: Customer[], appointmentId?: string, walkinQueueId?: string) => void;
+  onLocalRetailStockDelta?: (deltas: Array<{ serviceId: string; delta: number }>) => Promise<void> | void;
   customers: Customer[];
   therapists?: Therapist[];
   isOnline: boolean;
@@ -53,6 +54,7 @@ function sanitizeCustomerInput(val: string): string | null {
 export default function POSTerminalView({
   treatments,
   onAddTransaction,
+  onLocalRetailStockDelta,
   customers,
   therapists = [],
   isOnline,
@@ -86,6 +88,7 @@ export default function POSTerminalView({
 
   // --- Catalog & Cart ---
   const [searchTerm, setSearchTerm] = useState('');
+  const [catalogTypeFilter, setCatalogTypeFilter] = useState<'all' | 'service' | 'retail'>('all');
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -483,7 +486,12 @@ export default function POSTerminalView({
     return Array.isArray(offlineQueue) && offlineQueue.some(item => item.type === 'CLOSE_CASH_SHIFT');
   }, [offlineQueue]);
 
-  const isTherapistRequiredMissing = activeTherapists.length > 0 && !selectedTherapistId;
+  const hasServiceInCart = useMemo(
+    () => cart.some((item) => item.treatment.item_type !== 'retail'),
+    [cart]
+  );
+
+  const isTherapistRequiredMissing = hasServiceInCart && activeTherapists.length > 0 && !selectedTherapistId;
 
   const isCheckoutDisabled =
     cart.length === 0 ||
@@ -497,9 +505,14 @@ export default function POSTerminalView({
   // Cart operations
   const addToCart = (treatment: Treatment) => {
     if (!treatment.availableOffline) return;
+    const isRetail = treatment.item_type === 'retail';
+    const maxStock = isRetail ? Math.max(0, treatment.stock_qty ?? 0) : Infinity;
+    if (isRetail && maxStock <= 0) return;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.treatment.id === treatment.id);
       if (existing) {
+        if (isRetail && existing.quantity >= maxStock) return prev;
         return prev.map((item) =>
           item.treatment.id === treatment.id ? { ...item, quantity: item.quantity + 1 } : item
         );
@@ -545,13 +558,21 @@ export default function POSTerminalView({
   }, [subtotal, discountAmount]);
 
   const filteredTreatments = useMemo(
-    () =>
-      treatments.filter(
-        (t) =>
-          t.nama_layanan.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          t.kategori.toLowerCase().includes(searchTerm.toLowerCase())
-      ),
-    [treatments, searchTerm]
+    () => {
+      const q = searchTerm.trim().toLowerCase();
+      return treatments.filter((t) => {
+        const isRetail = t.item_type === 'retail';
+        if (catalogTypeFilter === 'service' && isRetail) return false;
+        if (catalogTypeFilter === 'retail' && !isRetail) return false;
+        if (!q) return true;
+        return (
+          t.nama_layanan.toLowerCase().includes(q) ||
+          t.kategori.toLowerCase().includes(q) ||
+          (t.sku ? t.sku.toLowerCase().includes(q) : false)
+        );
+      });
+    },
+    [treatments, searchTerm, catalogTypeFilter]
   );
 
   const triggerFileSelect = () => fileInputRef.current?.click();
@@ -592,6 +613,7 @@ export default function POSTerminalView({
       nama_layanan: item.treatment.nama_layanan,
       harga_jual: item.treatment.harga_jual,
       quantity: item.quantity,
+      item_type: item.treatment.item_type || 'service'
     }));
 
     const finalCustomerId = CHECKOUT_V2_ENABLED
@@ -754,6 +776,14 @@ export default function POSTerminalView({
     }
 
     onAddTransaction(grandTotal, updatedCusts, activeAppointmentId, activeWalkinQueueId);
+
+    // Immediately reflect retail stock deduction in local UI/cache (online sync also reconciles via fetchServices)
+    const retailDeltas = cart
+      .filter((item) => item.treatment.item_type === 'retail')
+      .map((item) => ({ serviceId: item.treatment.id, delta: -item.quantity }));
+    if (retailDeltas.length > 0 && onLocalRetailStockDelta) {
+      await onLocalRetailStockDelta(retailDeltas);
+    }
 
     // Keep active shift's expected_cash in sync for Cash payments (both online and offline)
     if (paymentMethod === 'Cash' && activeShift?.id) {
@@ -1210,6 +1240,8 @@ export default function POSTerminalView({
               addToCart={addToCart}
               searchTerm={searchTerm}
               setSearchTerm={setSearchTerm}
+              catalogTypeFilter={catalogTypeFilter}
+              setCatalogTypeFilter={setCatalogTypeFilter}
               onOpenCloseShift={() => setIsCloseShiftModalOpen(true)}
             />
           </div>
@@ -1231,6 +1263,7 @@ export default function POSTerminalView({
             therapists={therapists}
             selectedTherapistId={selectedTherapistId}
             setSelectedTherapistId={setSelectedTherapistId}
+            hasServiceInCart={hasServiceInCart}
             CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
             isCheckoutDisabled={isCheckoutDisabled}
             isCheckingOut={isCheckingOut}
@@ -1283,6 +1316,7 @@ export default function POSTerminalView({
                   therapists={therapists}
                   selectedTherapistId={selectedTherapistId}
                   setSelectedTherapistId={setSelectedTherapistId}
+                  hasServiceInCart={hasServiceInCart}
                   CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
                   isCheckoutDisabled={isCheckoutDisabled}
                   isCheckingOut={isCheckingOut}

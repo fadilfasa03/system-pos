@@ -30,20 +30,40 @@ export interface Discount {
 }
 
 // -------------------------------------------------------------------------
-// Treatment / Service Catalog item
+// Treatment / Service & Retail Catalog item
 // Sourced from: services table
 // -------------------------------------------------------------------------
+export type CatalogItemType = 'service' | 'retail';
+
 export interface Treatment {
   id: string;
   nama_layanan: string;
   kategori: string;
   harga_jual: number;
-  duration?: number;      // maps to duration_minutes (audit fix — field to be added)
+  duration?: number;      // maps to duration_minutes (for services)
+  item_type?: CatalogItemType; // 'service' | 'retail'
+  stock_qty?: number | null;   // NULL for service, >= 0 for retail product
+  min_stock_alert?: number;    // low-stock threshold (default 5)
+  sku?: string | null;         // optional product SKU/code
   description?: string | null;
   availableOffline?: boolean;
   is_active?: boolean;
   icon?: string;
   isPending?: boolean;
+}
+
+export interface StockMovement {
+  id: string;
+  service_id: string;
+  change_qty: number;
+  stock_before: number;
+  stock_after: number;
+  reason: 'initial' | 'sale' | 'void_restore' | 'restock' | 'adjustment';
+  reference_tx_id?: string | null;
+  note?: string | null;
+  created_by?: string | null;
+  created_at: string;
+  actor_name?: string | null;
 }
 
 // -------------------------------------------------------------------------

@@ -26,7 +26,8 @@ interface CommissionTxRow {
   therapist_id: string | null;
   total_amount: number;
   discount_amount: number;
-  subtotal_before_discount: number;
+  subtotal_before_discount: number; // Strictly service items before discount
+  retail_subtotal: number;          // Retail items excluded from kapster commission
   payment_method: string;
   customer_name: string;
   created_at: string;
@@ -124,7 +125,12 @@ export default function KapsterCommissionView({
           payment_method,
           customer_name,
           created_at,
-          customers ( nama_lengkap )
+          customers ( nama_lengkap ),
+          transaction_items (
+            price_at_sale,
+            quantity,
+            services ( item_type )
+          )
         `)
         .eq('status', 'Done')
         .order('created_at', { ascending: false });
@@ -143,12 +149,33 @@ export default function KapsterCommissionView({
         const totalAmount = Number(row.total_amount) || 0;
         const discountAmount = Number(row.discount_amount) || 0;
         const customerJoin = Array.isArray(row.customers) ? row.customers[0] : row.customers;
+        const rawItems = Array.isArray(row.transaction_items) ? row.transaction_items : [];
+
+        let serviceSubtotal = 0;
+        let retailSubtotal = 0;
+
+        if (rawItems.length > 0) {
+          for (const item of rawItems) {
+            const svcJoin = Array.isArray(item.services) ? item.services[0] : item.services;
+            const lineTotal = (Number(item.price_at_sale) || 0) * (Number(item.quantity) || 1);
+            if (svcJoin?.item_type === 'retail') {
+              retailSubtotal += lineTotal;
+            } else {
+              serviceSubtotal += lineTotal;
+            }
+          }
+        } else {
+          // Legacy fallback for historical transactions without transaction_items rows
+          serviceSubtotal = totalAmount + discountAmount;
+        }
+
         return {
           id: row.id,
           therapist_id: row.therapist_id || null,
           total_amount: totalAmount,
           discount_amount: discountAmount,
-          subtotal_before_discount: totalAmount + discountAmount,
+          subtotal_before_discount: serviceSubtotal,
+          retail_subtotal: retailSubtotal,
           payment_method: row.payment_method || 'Cash',
           customer_name: row.customer_name || customerJoin?.nama_lengkap || 'Walk-in Customer/Guest',
           created_at: row.created_at
@@ -192,12 +219,32 @@ export default function KapsterCommissionView({
       .map((item) => {
         const totalAmount = Number(item.metadata?.total_amount) || 0;
         const discountAmount = Number(item.metadata?.discount_amount) || 0;
+        const cartItems = Array.isArray(item.metadata?.cart)
+          ? item.metadata.cart
+          : (Array.isArray(item.payload?.cart) ? item.payload.cart : []);
+
+        let serviceSubtotal = totalAmount + discountAmount;
+        let retailSubtotal = 0;
+
+        if (cartItems.length > 0) {
+          serviceSubtotal = 0;
+          for (const c of cartItems) {
+            const lineTotal = (Number(c.harga_jual) || 0) * (Number(c.quantity) || 1);
+            if (c.item_type === 'retail') {
+              retailSubtotal += lineTotal;
+            } else {
+              serviceSubtotal += lineTotal;
+            }
+          }
+        }
+
         return {
           id: item.id,
           therapist_id: item.metadata?.therapist_id || null,
           total_amount: totalAmount,
           discount_amount: discountAmount,
-          subtotal_before_discount: totalAmount + discountAmount,
+          subtotal_before_discount: serviceSubtotal,
+          retail_subtotal: retailSubtotal,
           payment_method: item.metadata?.payment_method || 'Cash',
           customer_name: 'Antrean Offline',
           created_at: item.created_at || new Date().toISOString(),
@@ -208,11 +255,11 @@ export default function KapsterCommissionView({
     return [...offlineTxs, ...onlineTxs];
   }, [onlineTxs, offlineQueue, dateRange.startIso, dateRange.endIso]);
 
-  // Per-kapster commission aggregation (percentage of subtotal BEFORE discount)
+  // Per-kapster commission aggregation (percentage of SERVICE subtotal BEFORE discount; retail excluded)
   const kapsterSummaries = useMemo(() => {
     const txByKapster: Record<string, CommissionTxRow[]> = {};
     combinedTxs.forEach((tx) => {
-      if (!tx.therapist_id) return;
+      if (!tx.therapist_id || tx.subtotal_before_discount <= 0) return;
       if (!txByKapster[tx.therapist_id]) txByKapster[tx.therapist_id] = [];
       txByKapster[tx.therapist_id].push(tx);
     });
@@ -251,7 +298,7 @@ export default function KapsterCommissionView({
   }, [kapsterSummaries, searchTerm]);
 
   const unassignedTxsCount = useMemo(
-    () => combinedTxs.filter((tx) => !tx.therapist_id).length,
+    () => combinedTxs.filter((tx) => !tx.therapist_id && tx.subtotal_before_discount > 0).length,
     [combinedTxs]
   );
 
@@ -303,7 +350,7 @@ export default function KapsterCommissionView({
         <div>
           <h2 className="text-xl font-bold text-[#141414] tracking-tight font-display">Laporan Komisi Kapster</h2>
           <p className="text-base text-[#6E5A4B] font-normal mt-0.5">
-            Rekap komisi otomatis berdasarkan persentase masing-masing kapster dari subtotal biaya layanan (sebelum diskon).
+            Rekap komisi otomatis berdasarkan persentase masing-masing kapster khusus dari subtotal biaya jasa layanan (sebelum diskon, tidak termasuk produk ritel).
           </p>
         </div>
 
@@ -396,7 +443,7 @@ export default function KapsterCommissionView({
             />
           </div>
           <span className="text-xs font-bold text-[#4A3323] font-mono bg-[#F5EDE2] px-3.5 py-2 rounded-xl border border-[#DFCEB8] flex-shrink-0 self-start sm:self-auto">
-            Basis: Subtotal Sebelum Diskon
+            Basis: Khusus Jasa (Sebelum Diskon)
           </span>
         </div>
 
@@ -521,7 +568,7 @@ export default function KapsterCommissionView({
                 <div className="min-w-0">
                   <h3 className="text-lg font-bold text-[#141414] font-display truncate">{selectedDetail.therapist.nama}</h3>
                   <p className="text-sm font-medium text-[#6E5A4B]">
-                    Tarif Komisi: <strong className="text-[#6F4E37]">{selectedDetail.rate}%</strong> dari subtotal sebelum diskon
+                    Tarif Komisi: <strong className="text-[#6F4E37]">{selectedDetail.rate}%</strong> dari subtotal jasa sebelum diskon
                   </p>
                 </div>
               </div>
@@ -587,9 +634,14 @@ export default function KapsterCommissionView({
                           {dateLabel} WIB · {tx.payment_method}
                         </p>
                         <p className="text-sm font-medium text-[#7A6758] font-mono">
-                          Subtotal: Rp {tx.subtotal_before_discount.toLocaleString('id-ID')}
+                          Subtotal Jasa: Rp {tx.subtotal_before_discount.toLocaleString('id-ID')}
                           {tx.discount_amount > 0 && ` (Diskon Rp ${tx.discount_amount.toLocaleString('id-ID')})`}
                         </p>
+                        {tx.retail_subtotal > 0 && (
+                          <p className="text-xs font-medium text-[#9C8B7A] font-mono">
+                            Produk Ritel: Rp {tx.retail_subtotal.toLocaleString('id-ID')} (tidak masuk komisi)
+                          </p>
+                        )}
                       </div>
                       <div className="text-right shrink-0">
                         <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Komisi</span>

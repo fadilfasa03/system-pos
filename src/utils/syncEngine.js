@@ -184,8 +184,8 @@ export function batchCoalesceMutations(mutations) {
   // Rule: Shifts and Customers/Services always first, Transactions before Close Shift!
   return finalMutations.sort((a, b) => {
     // 1. Shifts, Customers/Services, and Therapists always first
-    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'CREATE_THERAPIST';
-    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'CREATE_THERAPIST';
+    const isParentA = a.type === 'CREATE_CASH_SHIFT' || a.type === 'CREATE_CUSTOMER' || a.type === 'CREATE_SERVICE' || a.type === 'UPDATE_SERVICE' || a.type === 'CREATE_THERAPIST';
+    const isParentB = b.type === 'CREATE_CASH_SHIFT' || b.type === 'CREATE_CUSTOMER' || b.type === 'CREATE_SERVICE' || b.type === 'UPDATE_SERVICE' || b.type === 'CREATE_THERAPIST';
     
     if (isParentA && !isParentB) return -1;
     if (isParentB && !isParentA) return 1;
@@ -542,6 +542,7 @@ async function doFlushMutationQueue() {
         };
 
       } else if (mut.type === 'CREATE_SERVICE') {
+        const isRetail = mut.payload.item_type === 'retail';
         const query = supabase
           .from('services')
           .upsert({
@@ -549,10 +550,47 @@ async function doFlushMutationQueue() {
             nama_layanan: mut.payload.nama_layanan,
             kategori: mut.payload.kategori,
             harga_jual: mut.payload.harga_jual,
+            duration_minutes: isRetail ? 0 : (Number(mut.payload.duration_minutes) || 30),
+            item_type: isRetail ? 'retail' : 'service',
+            stock_qty: isRetail ? Math.max(0, Number(mut.payload.stock_qty) || 0) : null,
+            min_stock_alert: Math.max(0, Number(mut.payload.min_stock_alert ?? 5)),
+            sku: mut.payload.sku || null,
             description: mut.payload.description || null,
             available_offline: Boolean(mut.payload.available_offline ?? true),
             is_active: Boolean(mut.payload.is_active ?? true)
           })
+          .select();
+        query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
+        const { data, error, status } = await query;
+
+        response = {
+          ok: !error,
+          status: status,
+          json: async () => error ? error : data,
+          text: async () => JSON.stringify(error || data)
+        };
+      } else if (mut.type === 'UPDATE_SERVICE') {
+        const isRetail = mut.payload.item_type === 'retail';
+        const updatePayload = {
+          nama_layanan: mut.payload.nama_layanan,
+          kategori: mut.payload.kategori,
+          harga_jual: mut.payload.harga_jual,
+          duration_minutes: isRetail ? 0 : (Number(mut.payload.duration_minutes) || 30),
+          item_type: isRetail ? 'retail' : 'service',
+          min_stock_alert: Math.max(0, Number(mut.payload.min_stock_alert ?? 5)),
+          sku: mut.payload.sku || null,
+          description: mut.payload.description || null,
+          updated_at: new Date().toISOString()
+        };
+        if (isRetail && mut.payload.stock_qty !== undefined && mut.payload.stock_qty !== null) {
+          updatePayload.stock_qty = Math.max(0, Number(mut.payload.stock_qty));
+        } else if (!isRetail) {
+          updatePayload.stock_qty = null;
+        }
+        const query = supabase
+          .from('services')
+          .update(updatePayload)
+          .eq('id', mut.payload.id)
           .select();
         query.headers['X-Correlation-Id'] = mut.correlationId || 'NO_CORRELATION';
         const { data, error, status } = await query;

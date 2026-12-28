@@ -1065,7 +1065,7 @@ export default function WalkinQueueView({
                   >
                     <option value="">-- Belum ditentukan (Pilih di POS nanti) --</option>
                     {treatments
-                      .filter((t) => t.is_active !== false)
+                      .filter((t) => t.is_active !== false && t.item_type !== 'retail')
                       .map((t) => (
                         <option key={t.id} value={t.id}>
                           {t.nama_layanan} (Rp {t.harga_jual.toLocaleString('id-ID')})

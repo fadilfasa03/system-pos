@@ -123,7 +123,7 @@ export default function AppointmentsView({
   }, [isDrawerOpen, formData.therapistId, activeTherapists]);
 
   const activeTreatments = useMemo(() => {
-    return treatments || [];
+    return (treatments || []).filter((t) => t.is_active !== false && t.item_type !== 'retail');
   }, [treatments]);
 
   const getTherapistDisplayName = (t: Therapist) => `${t.nama}`;

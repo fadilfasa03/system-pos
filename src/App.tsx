@@ -78,18 +78,30 @@ import { runIntegrityCheck } from './utils/integrityChecker';
 import { runAllAnomalyChecks, startOfflineTracking } from './utils/anomalyDetector';
 
 // Strict Transformer: Mencegah undefined/null dari tabel services DB ke UI
-const mapServiceToTreatment = (service: any): Treatment => ({
-  id: service?.id || '',
-  nama_layanan: service?.nama_layanan || 'Unknown Service',
-  kategori: service?.kategori || 'Uncategorized',
-  harga_jual: Number(service?.harga_jual) || 0,
-  duration: Number(service?.duration_minutes) || 60,
-  description: service?.description || '',
-  availableOffline: Boolean(service?.available_offline ?? true),
-  is_active: Boolean(service?.is_active ?? true),
-  icon: service?.kategori?.toLowerCase().includes('hair') ? 'content_cut' :
-        service?.kategori?.toLowerCase().includes('reflexology') ? 'spa' : 'face'
-});
+const mapServiceToTreatment = (service: any): Treatment => {
+  const isRetail = service?.item_type === 'retail';
+  return {
+    id: service?.id || '',
+    nama_layanan: service?.nama_layanan || 'Unknown Service',
+    kategori: service?.kategori || (isRetail ? 'Produk Ritel' : 'Uncategorized'),
+    harga_jual: Number(service?.harga_jual) || 0,
+    duration: isRetail ? 0 : (Number(service?.duration_minutes) || 30),
+    item_type: isRetail ? 'retail' : 'service',
+    stock_qty: isRetail
+      ? (service?.stock_qty !== null && service?.stock_qty !== undefined ? Number(service.stock_qty) : 0)
+      : null,
+    min_stock_alert: service?.min_stock_alert !== null && service?.min_stock_alert !== undefined
+      ? Number(service.min_stock_alert)
+      : 5,
+    sku: service?.sku || null,
+    description: service?.description || '',
+    availableOffline: Boolean(service?.available_offline ?? true),
+    is_active: Boolean(service?.is_active ?? true),
+    icon: isRetail ? 'inventory_2' :
+          service?.kategori?.toLowerCase().includes('hair') ? 'content_cut' :
+          service?.kategori?.toLowerCase().includes('reflexology') ? 'spa' : 'face'
+  };
+};
 
 const getAsiaJakartaStartOfDay = () => {
   const formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -983,11 +995,17 @@ export default function App() {
 
   // State modification callbacks
   const handleAddTreatment = async (treatment: Treatment) => {
+    const isRetail = treatment.item_type === 'retail';
     const payload = {
       id: treatment.id,
       nama_layanan: treatment.nama_layanan,
       kategori: treatment.kategori,
       harga_jual: treatment.harga_jual,
+      duration_minutes: isRetail ? 0 : (Number(treatment.duration) || 30),
+      item_type: isRetail ? 'retail' : 'service',
+      stock_qty: isRetail ? Math.max(0, Number(treatment.stock_qty) || 0) : null,
+      min_stock_alert: Math.max(0, Number(treatment.min_stock_alert ?? 5)),
+      sku: treatment.sku?.trim() || null,
       description: treatment.description || null,
       available_offline: Boolean(treatment.availableOffline ?? true),
       is_active: Boolean(treatment.is_active ?? true)
@@ -1013,7 +1031,8 @@ export default function App() {
           await tx.done;
 
           setServices(prev => [...prev, newSvc[0]]);
-          setNotifications(prev => [`Layanan baru "${treatment.nama_layanan}" disinkronkan ke Supabase.`, ...prev]);
+          const label = isRetail ? 'Produk ritel baru' : 'Layanan baru';
+          setNotifications(prev => [`${label} "${treatment.nama_layanan}" disinkronkan ke Supabase.`, ...prev]);
           setNotificationsCount(n => n + 1);
           return;
         }
@@ -1035,11 +1054,175 @@ export default function App() {
         // Masukkan data lokal temporer dengan flag pending ke UI
         setServices(prev => [...prev, { ...payload, isPending: true }]);
         
-        setNotifications(prev => [`Layanan baru "${treatment.nama_layanan}" disimpan secara lokal (offline queue).`, ...prev]);
+        const label = isRetail ? 'Produk ritel baru' : 'Layanan baru';
+        setNotifications(prev => [`${label} "${treatment.nama_layanan}" disimpan secara lokal (offline queue).`, ...prev]);
         setNotificationsCount(n => n + 1);
       } catch (err: any) {
         console.error("Failed to save offline service:", err);
         throw err;
+      }
+    }
+  };
+
+  const handleUpdateTreatment = async (treatment: Treatment) => {
+    const isRetail = treatment.item_type === 'retail';
+    const existing = services.find((s) => s.id === treatment.id);
+    const wasRetail = existing?.item_type === 'retail';
+
+    const updateFields: Record<string, any> = {
+      nama_layanan: treatment.nama_layanan,
+      kategori: treatment.kategori,
+      harga_jual: treatment.harga_jual,
+      duration_minutes: isRetail ? 0 : (Number(treatment.duration) || 30),
+      item_type: isRetail ? 'retail' : 'service',
+      min_stock_alert: Math.max(0, Number(treatment.min_stock_alert ?? 5)),
+      sku: treatment.sku?.trim() || null,
+      description: treatment.description || null,
+      updated_at: new Date().toISOString()
+    };
+
+    // Only set stock_qty directly during edit when converting between service <-> retail;
+    // existing retail stock changes are tracked via adjust_service_stock RPC.
+    if (isRetail && !wasRetail) {
+      updateFields.stock_qty = Math.max(0, Number(treatment.stock_qty) || 0);
+    } else if (!isRetail) {
+      updateFields.stock_qty = null;
+    }
+
+    if (isOnline) {
+      try {
+        const { supabase } = await import('./lib/supabaseClient');
+        const { data: updatedSvc, error } = await supabase
+          .from('services')
+          .update(updateFields)
+          .eq('id', treatment.id)
+          .select()
+          .single();
+
+        if (error) {
+          console.error("Supabase Update Service Failed:", error.message);
+          throw new Error(error.message);
+        }
+
+        if (updatedSvc) {
+          const db = await openSecureDB();
+          const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+          await tx.objectStore('LOCAL_SERVICE_CACHE').put(updatedSvc);
+          await tx.done;
+
+          setServices(prev => prev.map(s => s.id === updatedSvc.id ? updatedSvc : s));
+          setNotifications(prev => [`"${treatment.nama_layanan}" berhasil diperbarui di katalog.`, ...prev]);
+          setNotificationsCount(n => n + 1);
+          return;
+        }
+      } catch (err: any) {
+        console.error("Failed to update service on Supabase:", err);
+        throw err;
+      }
+    } else {
+      const mergedLocal = {
+        ...(existing || {}),
+        ...updateFields,
+        id: treatment.id,
+        isPending: true
+      };
+      await safeAddToQueue({ type: 'UPDATE_SERVICE', payload: mergedLocal });
+
+      const db = await openSecureDB();
+      const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+      await tx.objectStore('LOCAL_SERVICE_CACHE').put(mergedLocal);
+      await tx.done;
+
+      setServices(prev => prev.map(s => s.id === treatment.id ? mergedLocal : s));
+      setNotifications(prev => [`Perubahan "${treatment.nama_layanan}" disimpan ke antrean offline.`, ...prev]);
+      setNotificationsCount(n => n + 1);
+    }
+  };
+
+  const handleAdjustStock = async (
+    serviceId: string,
+    changeQty: number,
+    reason: 'restock' | 'adjustment',
+    note?: string
+  ): Promise<{ success: boolean; message: string; newStock?: number }> => {
+    if (!isOnline) {
+      return { success: false, message: 'Koneksi internet diperlukan untuk mencatat restock atau koreksi stok ke server.' };
+    }
+    try {
+      const { supabase } = await import('./lib/supabaseClient');
+      const { data, error } = await supabase.rpc('adjust_service_stock', {
+        p_service_id: serviceId,
+        p_change_qty: changeQty,
+        p_reason: reason,
+        p_note: note?.trim() || null,
+        p_actor_id: currentUser?.id || null
+      });
+
+      if (error) {
+        return { success: false, message: error.message || 'Gagal memperbarui stok.' };
+      }
+
+      const result = Array.isArray(data) ? data[0] : data;
+      if (!result?.success) {
+        return { success: false, message: result?.message || 'Mutasi stok ditolak oleh server.' };
+      }
+
+      const nextStock = Number(result.new_stock_qty);
+      let updatedRow: any = null;
+      setServices(prev => prev.map(s => {
+        if (s.id === serviceId) {
+          updatedRow = { ...s, stock_qty: nextStock, updated_at: new Date().toISOString() };
+          return updatedRow;
+        }
+        return s;
+      }));
+
+      if (updatedRow) {
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+        await tx.objectStore('LOCAL_SERVICE_CACHE').put(updatedRow);
+        await tx.done;
+      }
+
+      const itemName = updatedRow?.nama_layanan || 'Produk';
+      const sign = changeQty > 0 ? `+${changeQty}` : `${changeQty}`;
+      setNotifications(prev => [`Stok "${itemName}" diperbarui (${sign}) → sisa ${nextStock} pcs.`, ...prev]);
+      setNotificationsCount(n => n + 1);
+
+      return { success: true, message: result.message || 'Stok berhasil diperbarui.', newStock: nextStock };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Terjadi kesalahan saat memperbarui stok.' };
+    }
+  };
+
+  const handleLocalRetailStockDelta = async (deltas: Array<{ serviceId: string; delta: number }>) => {
+    if (!deltas || deltas.length === 0) return;
+    const deltaMap = new Map<string, number>();
+    deltas.forEach(({ serviceId, delta }) => {
+      deltaMap.set(serviceId, (deltaMap.get(serviceId) || 0) + delta);
+    });
+
+    const updatedItems: any[] = [];
+    setServices(prev => prev.map(s => {
+      if (s.item_type !== 'retail') return s;
+      const diff = deltaMap.get(s.id);
+      if (!diff) return s;
+      const nextQty = Math.max(0, (Number(s.stock_qty) || 0) + diff);
+      const next = { ...s, stock_qty: nextQty };
+      updatedItems.push(next);
+      return next;
+    }));
+
+    if (updatedItems.length > 0) {
+      try {
+        const db = await openSecureDB();
+        const tx = db.transaction('LOCAL_SERVICE_CACHE', 'readwrite');
+        for (const item of updatedItems) {
+          await tx.objectStore('LOCAL_SERVICE_CACHE').put(item);
+        }
+        await tx.done;
+      } catch (err) {
+        console.warn('[LocalStockDelta] Failed to update LOCAL_SERVICE_CACHE:', err);
       }
     }
   };
@@ -2025,6 +2208,7 @@ export default function App() {
               <POSTerminalView 
                 treatments={treatments.filter(t => t.is_active !== false)} 
                 onAddTransaction={handleNewTransaction}
+                onLocalRetailStockDelta={handleLocalRetailStockDelta}
                 customers={customers}
                 therapists={therapists}
                 isOnline={isOnline}
@@ -2102,7 +2286,10 @@ export default function App() {
               <ServiceCatalogView 
                 treatments={treatments} 
                 onAddTreatment={handleAddTreatment} 
+                onUpdateTreatment={handleUpdateTreatment}
                 onDeleteTreatment={handleDeleteTreatment} 
+                onAdjustStock={handleAdjustStock}
+                isOnline={isOnline}
                 userRole={userRole}
               />
             </Suspense>
