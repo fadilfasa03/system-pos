@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:db": "node scripts/verify-empty-db.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",
