@@ -23,7 +23,7 @@ import {
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
 import {
   buildPresetDateRange,
-  downloadDashboardCsv,
+  downloadDashboardExcel,
   enumerateDateRange,
   formatRupiah,
   getJakartaTodayDateStr,
@@ -395,8 +395,8 @@ export default function DashboardView({
     setTimeScale('periode');
   };
 
-  const handleExportCsv = () => {
-    downloadDashboardCsv({
+  const handleExportExcel = () => {
+    void downloadDashboardExcel({
       dateRange: boundaries,
       kpis: {
         totalRevenue: totalSalesToday,
@@ -550,11 +550,11 @@ export default function DashboardView({
             {isLoadingDashboard && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6F4E37]" />}
             <button
               type="button"
-              onClick={handleExportCsv}
+              onClick={handleExportExcel}
               className="h-9 px-3 rounded-lg bg-[#6F4E37] hover:bg-[#583C29] text-[#FCF9F4] text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>Export CSV</span>
+              <span>Export Excel</span>
             </button>
           </div>
         </section>

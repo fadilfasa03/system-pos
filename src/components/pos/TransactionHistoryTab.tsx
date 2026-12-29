@@ -26,6 +26,7 @@ import {
   formatWhatsAppReceiptText,
   isDummyGuestPhone
 } from '../../utils/whatsappReceipt';
+import { downloadExcelSheets } from '../../utils/exportExcel';
 
 type PaperSize = '58mm' | '80mm';
 type HistoryPreset = 'today' | 'shift' | '7days' | 'month' | 'all' | 'custom';
@@ -466,37 +467,34 @@ export default function TransactionHistoryTab({
     }
   };
 
-  const handleExportCSV = () => {
-    const headers = ['Waktu (WIB)', 'No Nota', 'Pelanggan', 'Tipe', 'Kapster', 'Item', 'Metode', 'Subtotal', 'Diskon', 'Total', 'Status'];
-    const rows = filteredRows.map((r) => {
-      const timeStr = new Date(r.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
-      const itemsStr = r.items.map((i) => `${i.nama_layanan} x${i.quantity}`).join('; ');
-      const hasRetail = r.items.some((i) => i.item_type === 'retail');
-      const hasService = r.items.length === 0 || r.items.some((i) => i.item_type !== 'retail');
-      const tipeLabel = hasRetail && hasService ? 'Jasa & Ritel' : hasRetail ? 'Produk Ritel' : 'Layanan Jasa';
-      const subtotal = r.total_amount + r.discount_amount;
-      return [
-        `"${timeStr}"`,
-        `"#${r.id.substring(0, 8).toUpperCase()}"`,
-        `"${r.customer_name.replace(/"/g, '""')}"`,
-        `"${tipeLabel}"`,
-        `"${r.therapist_name.replace(/"/g, '""')}"`,
-        `"${itemsStr.replace(/"/g, '""')}"`,
-        r.payment_method,
-        subtotal,
-        r.discount_amount,
-        r.total_amount,
-        r.status
-      ].join(',');
-    });
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `riwayat-transaksi-${preset}-${todayStr}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportExcel = () => {
+    void downloadExcelSheets(`riwayat-transaksi-${preset}-${todayStr}.xlsx`, [
+      {
+        name: 'Riwayat Transaksi',
+        headers: ['Waktu (WIB)', 'No Nota', 'Pelanggan', 'Tipe', 'Kapster', 'Item', 'Metode', 'Subtotal (IDR)', 'Diskon (IDR)', 'Total (IDR)', 'Status'],
+        rows: filteredRows.map((r) => {
+          const timeStr = new Date(r.created_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+          const itemsStr = r.items.map((i) => `${i.nama_layanan} x${i.quantity}`).join('; ');
+          const hasRetail = r.items.some((i) => i.item_type === 'retail');
+          const hasService = r.items.length === 0 || r.items.some((i) => i.item_type !== 'retail');
+          const tipeLabel = hasRetail && hasService ? 'Jasa & Ritel' : hasRetail ? 'Produk Ritel' : 'Layanan Jasa';
+          const subtotal = r.total_amount + r.discount_amount;
+          return [
+            timeStr,
+            `#${r.id.substring(0, 8).toUpperCase()}`,
+            r.customer_name,
+            tipeLabel,
+            r.therapist_name,
+            itemsStr,
+            r.payment_method,
+            Math.round(subtotal),
+            Math.round(r.discount_amount),
+            Math.round(r.total_amount),
+            r.status,
+          ];
+        }),
+      },
+    ]);
   };
 
   const availablePresets: { id: HistoryPreset; label: string }[] = [
@@ -572,12 +570,12 @@ export default function TransactionHistoryTab({
             {isOwner && (
               <button
                 type="button"
-                onClick={handleExportCSV}
+                onClick={handleExportExcel}
                 disabled={filteredRows.length === 0}
                 className="min-h-[44px] px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] disabled:opacity-50 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                CSV
+                Excel
               </button>
             )}
           </div>

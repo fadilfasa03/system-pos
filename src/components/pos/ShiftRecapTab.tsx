@@ -19,6 +19,7 @@ import {
   formatRupiah,
   getJakartaTodayDateStr,
 } from '../../utils/dashboardReport';
+import { downloadExcelSheets } from '../../utils/exportExcel';
 
 type ShiftRecapPreset = 'today' | '7d' | 'month' | 'all' | 'custom';
 
@@ -127,12 +128,6 @@ function getRangeBounds(
     };
   }
   return { startIso: null, endExclusiveIso: null };
-}
-
-function csvCell(val: string | number | null | undefined): string {
-  const s = String(val ?? '');
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
 }
 
 export default function ShiftRecapTab({
@@ -428,57 +423,48 @@ export default function ShiftRecapTab({
     });
   }, [mergedRows, filterMode]);
 
-  const handleExportCsv = () => {
-    const headers = [
-      'Waktu Buka (WIB)',
-      'Waktu Tutup (WIB)',
-      'Operator',
-      'Status',
-      'Nota Selesai',
-      'Nota Void',
-      'Penjualan Tunai (IDR)',
-      'Penjualan QRIS (IDR)',
-      'Penjualan Transfer (IDR)',
-      'Total Omset (IDR)',
-      'Modal Awal (IDR)',
-      'Ekspektasi Kas (IDR)',
-      'Kas Fisik (IDR)',
-      'Selisih Kas (IDR)',
-      'Keterangan Selisih',
-      'Catatan Tutup Shift',
-    ];
-
-    const rows = filteredRows.map((r) =>
-      [
-        formatJakartaDateTime(r.startTime),
-        r.endTime ? formatJakartaDateTime(r.endTime) : 'Masih Aktif',
-        r.operatorName,
-        r.status === 'Closed' ? 'Ditutup' : 'Aktif',
-        r.txCount,
-        r.voidCount,
-        Math.round(r.cashSales),
-        Math.round(r.qrisSales),
-        Math.round(r.transferSales),
-        Math.round(r.totalSales),
-        Math.round(r.startingCash),
-        Math.round(r.expectedCash),
-        r.actualCash !== null ? Math.round(r.actualCash) : '',
-        r.variance !== null ? Math.round(r.variance) : '',
-        describeVariance(r.status, r.variance),
-        r.closingNotes || '',
-      ]
-        .map(csvCell)
-        .join(',')
-    );
-
-    const csv = `\uFEFF${[headers.map(csvCell).join(','), ...rows].join('\n')}`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rekap-shift-${preset}-${todayStr}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleExportExcel = () => {
+    void downloadExcelSheets(`rekap-shift-${preset}-${todayStr}.xlsx`, [
+      {
+        name: 'Rekap Shift',
+        headers: [
+          'Waktu Buka (WIB)',
+          'Waktu Tutup (WIB)',
+          'Operator',
+          'Status',
+          'Nota Selesai',
+          'Nota Void',
+          'Penjualan Tunai (IDR)',
+          'Penjualan QRIS (IDR)',
+          'Penjualan Transfer (IDR)',
+          'Total Omset (IDR)',
+          'Modal Awal (IDR)',
+          'Ekspektasi Kas (IDR)',
+          'Kas Fisik (IDR)',
+          'Selisih Kas (IDR)',
+          'Keterangan Selisih',
+          'Catatan Tutup Shift',
+        ],
+        rows: filteredRows.map((r) => [
+          formatJakartaDateTime(r.startTime),
+          r.endTime ? formatJakartaDateTime(r.endTime) : 'Masih Aktif',
+          r.operatorName,
+          r.status === 'Closed' ? 'Ditutup' : 'Aktif',
+          r.txCount,
+          r.voidCount,
+          Math.round(r.cashSales),
+          Math.round(r.qrisSales),
+          Math.round(r.transferSales),
+          Math.round(r.totalSales),
+          Math.round(r.startingCash),
+          Math.round(r.expectedCash),
+          r.actualCash !== null ? Math.round(r.actualCash) : '',
+          r.variance !== null ? Math.round(r.variance) : '',
+          describeVariance(r.status, r.variance),
+          r.closingNotes || '',
+        ]),
+      },
+    ]);
   };
 
   const presetOptions: Array<{ key: ShiftRecapPreset; label: string }> = [
@@ -574,12 +560,12 @@ export default function ShiftRecapTab({
           {isOwner && (
             <button
               type="button"
-              onClick={handleExportCsv}
+              onClick={handleExportExcel}
               disabled={filteredRows.length === 0}
               className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#6F4E37] hover:bg-[#583C29] disabled:opacity-50 text-[#FCF9F4] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
+              <span>Excel</span>
             </button>
           )}
         </div>

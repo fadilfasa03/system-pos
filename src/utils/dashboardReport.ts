@@ -1,6 +1,8 @@
+import { downloadExcelSheets } from './exportExcel';
+
 // =========================================================================
 // src/utils/dashboardReport.ts
-// Global Date Range Helpers (Asia/Jakarta) + CSV Report Exporter
+// Global Date Range Helpers (Asia/Jakarta) + Excel (.xlsx) Report Exporter
 // =========================================================================
 
 export type DashboardDatePreset = 'today' | '7d' | 'month' | 'custom';
@@ -170,55 +172,41 @@ export function formatRupiah(amount: number): string {
   return `${prefix}${Math.abs(rounded).toLocaleString('id-ID')}`;
 }
 
-function csvCell(value: string | number | null | undefined): string {
-  const str = String(value ?? '');
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
-function csvRow(values: Array<string | number | null | undefined>): string {
-  return values.map(csvCell).join(',');
-}
-
 export function buildReportFilename(dateRange: DashboardDateBoundaries): string {
   const suffix =
     dateRange.startDate === dateRange.endDate
       ? dateRange.startDate
       : `${dateRange.startDate}_sd_${dateRange.endDate}`;
-  return `laporan-dashboard-${suffix}.csv`;
+  return `laporan-dashboard-${suffix}.xlsx`;
 }
 
-export function buildDashboardCsv(report: DashboardReportPayload): string {
-  const lines: string[] = [
-    csvRow(['RINGKASAN DASHBOARD BARBERDESK', report.dateRange.label]),
-    csvRow(['Metrik', 'Nilai']),
-    csvRow(['Total Pendapatan (IDR)', Math.round(report.kpis.totalRevenue)]),
-    csvRow(['Total Transaksi Selesai', report.kpis.totalTransactions]),
-    csvRow(['Rata-rata Nilai Nota (IDR)', Math.round(report.kpis.averageTicketSize)]),
-    csvRow(['Total Diskon Member (IDR)', Math.round(report.kpis.totalDiscount)]),
-    csvRow(['Rasio Tamu Walk-in (%)', report.kpis.guestRatioPercent]),
-    '',
-    csvRow(['METODE PEMBAYARAN', 'Jumlah Nota', 'Nominal (IDR)', 'Porsi (%)']),
-    csvRow(['Tunai (Cash)', report.paymentBreakdown.Cash.count, Math.round(report.paymentBreakdown.Cash.amount), report.paymentBreakdown.Cash.percentage]),
-    csvRow(['QRIS', report.paymentBreakdown.QRIS.count, Math.round(report.paymentBreakdown.QRIS.amount), report.paymentBreakdown.QRIS.percentage]),
-    csvRow(['Transfer Bank', report.paymentBreakdown.BankTransfer.count, Math.round(report.paymentBreakdown.BankTransfer.amount), report.paymentBreakdown.BankTransfer.percentage]),
-    '',
-    csvRow(['LAYANAN & PRODUK TERFAVORIT', 'Qty Terjual', 'Porsi (%)']),
-    ...report.topServices.map((s) => csvRow([s.name, s.count, s.percentage])),
-  ];
-
-  return `\uFEFF${lines.join('\n')}`;
-}
-
-export function downloadDashboardCsv(report: DashboardReportPayload): void {
-  const csv = buildDashboardCsv(report);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = buildReportFilename(report.dateRange);
-  link.click();
-  URL.revokeObjectURL(url);
+export async function downloadDashboardExcel(report: DashboardReportPayload): Promise<void> {
+  await downloadExcelSheets(buildReportFilename(report.dateRange), [
+    {
+      name: 'Ringkasan',
+      headers: ['Metrik', 'Nilai', 'Keterangan'],
+      rows: [
+        ['Periode Laporan', report.dateRange.label, ''],
+        ['Total Pendapatan (IDR)', Math.round(report.kpis.totalRevenue), `${report.kpis.revenueGrowthPercent >= 0 ? '+' : ''}${report.kpis.revenueGrowthPercent.toFixed(1)}% ${report.dateRange.comparisonLabel}`],
+        ['Total Transaksi Selesai', report.kpis.totalTransactions, `Periode sebelumnya: ${report.kpis.previousTransactions} nota`],
+        ['Rata-rata Nilai Nota (IDR)', Math.round(report.kpis.averageTicketSize), 'Per sesi checkout'],
+        ['Total Diskon Member (IDR)', Math.round(report.kpis.totalDiscount), 'Potongan otomatis tier member'],
+        ['Rasio Tamu Walk-in (%)', report.kpis.guestRatioPercent, `Member terdaftar: ${Math.max(0, 100 - report.kpis.guestRatioPercent)}%`],
+      ],
+    },
+    {
+      name: 'Metode Bayar',
+      headers: ['Metode Pembayaran', 'Jumlah Nota', 'Nominal (IDR)', 'Porsi (%)'],
+      rows: [
+        ['Tunai (Cash)', report.paymentBreakdown.Cash.count, Math.round(report.paymentBreakdown.Cash.amount), report.paymentBreakdown.Cash.percentage],
+        ['QRIS', report.paymentBreakdown.QRIS.count, Math.round(report.paymentBreakdown.QRIS.amount), report.paymentBreakdown.QRIS.percentage],
+        ['Transfer Bank', report.paymentBreakdown.BankTransfer.count, Math.round(report.paymentBreakdown.BankTransfer.amount), report.paymentBreakdown.BankTransfer.percentage],
+      ],
+    },
+    {
+      name: 'Layanan Terfavorit',
+      headers: ['Nama Layanan / Produk', 'Qty Terjual', 'Porsi (%)'],
+      rows: report.topServices.map((s) => [s.name, s.count, s.percentage]),
+    },
+  ]);
 }

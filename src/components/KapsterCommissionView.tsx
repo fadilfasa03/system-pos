@@ -14,6 +14,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { Therapist } from '../types';
+import { downloadExcelSheets } from '../utils/exportExcel';
 
 interface KapsterCommissionViewProps {
   therapists: Therapist[];
@@ -315,24 +316,21 @@ export default function KapsterCommissionView({
     [kapsterSummaries, selectedKapsterId]
   );
 
-  const handleExportCSV = () => {
-    const headers = ['Nama Kapster', 'Status', 'Komisi (%)', 'Jumlah Kerja', 'Subtotal Sebelum Diskon (IDR)', 'Total Komisi (IDR)'];
-    const rows = filteredSummaries.map((r) => [
-      `"${r.therapist.nama.replace(/"/g, '""')}"`,
-      r.therapist.is_active ? 'Aktif' : 'Nonaktif',
-      `${r.rate}%`,
-      r.totalJobs,
-      r.totalSubtotal,
-      r.totalCommission
+  const handleExportExcel = () => {
+    void downloadExcelSheets(`komisi-kapster-${preset}-${todayStr}.xlsx`, [
+      {
+        name: 'Komisi Kapster',
+        headers: ['Nama Kapster', 'Status', 'Komisi (%)', 'Jumlah Kerja', 'Subtotal Sebelum Diskon (IDR)', 'Total Komisi (IDR)'],
+        rows: filteredSummaries.map((r) => [
+          r.therapist.nama,
+          r.therapist.is_active ? 'Aktif' : 'Nonaktif',
+          r.rate,
+          r.totalJobs,
+          Math.round(r.totalSubtotal),
+          Math.round(r.totalCommission),
+        ]),
+      },
     ]);
-    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `komisi-kapster-${preset}-${todayStr}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
   };
 
   const presetLabels: { id: DatePreset; label: string }[] = [
@@ -366,12 +364,12 @@ export default function KapsterCommissionView({
           </button>
           <button
             type="button"
-            onClick={handleExportCSV}
+            onClick={handleExportExcel}
             disabled={filteredSummaries.length === 0}
             className="min-h-[44px] px-4 py-2 bg-[#6F4E37] text-[#FCF9F4] hover:bg-[#583C29] disabled:opacity-50 hover:shadow-premium-md transition-all font-bold rounded-xl flex items-center gap-2 shadow-premium-sm text-sm cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            Export CSV
+            Export Excel
           </button>
         </div>
       </div>
