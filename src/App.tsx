@@ -399,9 +399,11 @@ export default function App() {
             id: c.id,
             name: c.nama_lengkap,
             phone: c.nomor_telepon,
+            discount_id: c.discount_id || undefined,
             totalVisits: Number(c.total_kunjungan) || 0,
+            totalOmset: Number(c.total_omset) || 0,
             joinDate: c.created_at ? new Date(c.created_at).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' }) : 'Unknown',
-            tier: c.membership_tier || 'Silver',
+            tier: c.id === '00000000-0000-0000-0000-000000000000' ? 'Silver' : (c.membership_tier || 'Silver'),
             email: c.email || undefined,
             notes: c.catatan_khusus || undefined
           }));

@@ -50,11 +50,11 @@ Selama pengerjaan proyek ini, saya menggunakan AI untuk **belajar memahami kode 
 
 ---
 
-### 4. Klaim di `README.md` Utama yang Belum Berjalan / Belum Sesuai
+### 4. Klaim di `README.md` Utama yang Sebelumnya Belum Berjalan *(Sudah Diperbaiki)*
 
-Hasil verifikasi langsung antara klaim di [README.md](../README.md) dengan kode sumber dan trigger database:
+Hasil verifikasi antara klaim di [README.md](../README.md) dengan kode sumber & database yang sempat ditemukan belum berjalan dan **kini sudah diperbaiki**:
 
-| Klaim di `README.md` | Kondisi Aktual di Kode & Database |
+| Klaim di `README.md` | Status Perbaikan |
 | :--- | :--- |
-| **Diskon Otomatis Tier Member** *(Silver, Gold 5%, Platinum 10%)* | **Belum berjalan otomatis:** trigger `fn_recalculate_customer_loyalty()` tidak pernah mengisi `customers.discount_id` saat tier naik, dan `fetchCustomers()` di `src/App.tsx` tidak memetakan `discount_id` ke state `Customer`. Akibatnya `activeCustomer.discount_id` di POS selalu kosong sehingga diskon Gold 5% / Platinum 10% tidak pernah terpotong saat checkout. |
-| **Progres Membership Otomatis** *(Silver → Gold → Platinum)* | **Belum lengkap & ambang belum sesuai barbershop:** `fetchCustomers()` tidak memetakan `total_omset` sehingga UI tidak menampilkan progres belanja pelanggan menuju tier berikutnya; ambang batas trigger DB masih memakai angka salon (`Gold` ≥ Rp 2 juta **dan** 10 kunjungan, `Platinum` ≥ Rp 5 juta **dan** 25 kunjungan — tidak realistis untuk tarif potong rambut); serta transaksi `Walk-in Customer/Guest` ikut masuk `customer_loyalty_ledger` sehingga tamu guest justru bisa naik tier. |
+| **Diskon Otomatis Tier Member** *(Silver, Gold 5%, Platinum 10%)* | **Sudah diperbaiki:** trigger `fn_recalculate_customer_loyalty()` kini otomatis menetapkan `customers.discount_id` (Gold 5% / Platinum 10%), `fetchCustomers()` memetakan `discount_id`, dan POS otomatis menerapkan potongan saat member terpilih. |
+| **Progres Membership Otomatis** *(Silver → Gold → Platinum)* | **Sudah diperbaiki:** menggunakan aturan **OR barbershop** (Gold ≥ 5 kunjungan *atau* Rp 250.000; Platinum ≥ 15 kunjungan *atau* Rp 750.000), *Walk-in Customer/Guest* dikecualikan agar tidak naik tier, otomatis mundur jika transaksi di-void, dan `CustomerDBView` kini menampilkan *progress bar* menuju tier berikutnya. |

@@ -4,6 +4,12 @@ import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction,
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
 import { getFlag } from '../utils/featureFlags';
+import {
+  calculateCustomerTier,
+  isWalkinGuestCustomer,
+  LOYALTY_THRESHOLDS,
+  resolveCustomerDiscount
+} from '../utils/loyalty';
 
 // Import newly refactored subcomponents
 import ProductCatalog from './pos/ProductCatalog';
@@ -539,10 +545,10 @@ export default function POSTerminalView({
     [cart]
   );
 
-  const activeDiscount = useMemo(() => {
-    if (!activeCustomer.discount_id) return null;
-    return discounts.find(d => d.id === activeCustomer.discount_id) || null;
-  }, [activeCustomer, discounts]);
+  const activeDiscount = useMemo(
+    () => resolveCustomerDiscount(activeCustomer, discounts),
+    [activeCustomer, discounts]
+  );
 
   const discountAmount = useMemo(() => {
     if (!activeDiscount) return 0;
@@ -633,7 +639,7 @@ export default function POSTerminalView({
       therapist_id: selectedTherapistId || null,
       operator_name: activeShift?.operator_name || undefined,
       appointment_id: activeAppointmentId,
-      discount_id: activeCustomer.discount_id || undefined,
+      discount_id: activeDiscount?.id || undefined,
       discount_amount: discountAmount,
       payment_method: paymentMethod,
       offline_sender: requiresOfflineVerification && offlineVerificationMode === 'sender' ? senderName.trim() : undefined,
@@ -746,16 +752,19 @@ export default function POSTerminalView({
             .eq('id', activeWalkinQueueId);
         }
 
-        if (finalCustomerId) {
+        if (finalCustomerId && !isWalkinGuestCustomer(finalCustomerId)) {
           updatedCusts = updatedCusts.map((c) => {
             if (c.id === finalCustomerId) {
-              const visits = c.totalVisits + 1;
+              const visits = (c.totalVisits || 0) + 1;
               const currentOmset = (c.totalOmset || 0) + grandTotal;
-              let nextTier: 'Silver' | 'Gold' | 'Platinum' = 'Silver';
-              if (currentOmset >= 5000000 && visits >= 25) nextTier = 'Platinum';
-              else if (currentOmset >= 2000000 && visits >= 10) nextTier = 'Gold';
-              else nextTier = 'Silver';
-              return { ...c, totalVisits: visits, totalOmset: currentOmset, tier: nextTier };
+              const nextTier = calculateCustomerTier(visits, currentOmset, finalCustomerId);
+              const nextDiscountId =
+                nextTier === 'Platinum'
+                  ? LOYALTY_THRESHOLDS.Platinum.discountId
+                  : nextTier === 'Gold'
+                    ? LOYALTY_THRESHOLDS.Gold.discountId
+                    : undefined;
+              return { ...c, totalVisits: visits, totalOmset: currentOmset, tier: nextTier, discount_id: nextDiscountId };
             }
             return c;
           });

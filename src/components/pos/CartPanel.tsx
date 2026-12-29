@@ -1,6 +1,7 @@
 import React from 'react';
 import { Trash2, FileText, AlertCircle, CloudOff, Camera, CheckCircle, Info, Scissors, Loader2 } from 'lucide-react';
 import { CartItem, Customer, Discount, Therapist } from '../../types';
+import { isWalkinGuestCustomer } from '../../utils/loyalty';
 import PaymentSelector from './PaymentSelector';
 
 interface CartPanelProps {
@@ -97,9 +98,22 @@ export default function CartPanel({
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-base font-bold text-[#141414] truncate">{activeCustomer.name}</h3>
-              <span className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider bg-gradient-to-r ${getTierGradient(activeCustomer.tier)}`}>
-                ★ {activeCustomer.tier} MEMBER
-              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {isWalkinGuestCustomer(activeCustomer.id) ? (
+                  <span className="inline-block text-xs font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider bg-[#F2E7D8] text-[#6E5A4B] border border-[#DFCEB8]">
+                    Tamu Non-Member
+                  </span>
+                ) : (
+                  <span className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-md uppercase tracking-wider bg-gradient-to-r ${getTierGradient(activeCustomer.tier)}`}>
+                    ★ {activeCustomer.tier} MEMBER
+                  </span>
+                )}
+                {activeDiscount && (
+                  <span className="inline-block text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Diskon {activeDiscount.tipe === 'percentage' ? `${activeDiscount.nilai}%` : `Rp ${activeDiscount.nilai.toLocaleString('id-ID')}`}
+                  </span>
+                )}
+              </div>
             </div>
             <select
               aria-label="Pilih pelanggan"

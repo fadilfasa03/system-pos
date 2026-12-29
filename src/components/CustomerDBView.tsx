@@ -16,6 +16,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { Customer } from '../types';
+import { getLoyaltyProgress, isWalkinGuestCustomer, LOYALTY_THRESHOLDS } from '../utils/loyalty';
 
 interface CustomerDBViewProps {
   customers: Customer[];
@@ -51,13 +52,14 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
   const [phoneTouched, setPhoneTouched] = useState(false);
 
   const stats = useMemo(() => {
-    const total = customers.length;
-    const platinum = customers.filter(c => c.tier === 'Platinum').length;
-    const gold = customers.filter(c => c.tier === 'Gold').length;
-    const silver = customers.filter(c => c.tier === 'Silver').length;
-    const totalVisits = customers.reduce((sum, c) => sum + (c.totalVisits || 0), 0);
+    const members = customers.filter(c => !isWalkinGuestCustomer(c.id));
+    const total = members.length;
+    const platinum = members.filter(c => c.tier === 'Platinum').length;
+    const gold = members.filter(c => c.tier === 'Gold').length;
+    const silver = members.filter(c => c.tier === 'Silver').length;
+    const totalVisits = members.reduce((sum, c) => sum + (c.totalVisits || 0), 0);
     const avgVisits = total > 0 ? (totalVisits / total).toFixed(1) : '0';
-    const totalOmset = customers.reduce((sum, c) => sum + (c.totalOmset || 0), 0);
+    const totalOmset = members.reduce((sum, c) => sum + (c.totalOmset || 0), 0);
     
     return { total, platinum, gold, silver, avgVisits, totalOmset };
   }, [customers]);
@@ -314,18 +316,21 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
               <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B]">
                 <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Nama Pelanggan</th>
                 <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Nomor Telepon</th>
-                <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Total Kunjungan</th>
-                <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Loyalty Tier</th>
+                <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Kunjungan &amp; Belanja</th>
+                <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Loyalty &amp; Progres</th>
                 <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DFCEB8]/60">
               {filteredCustomers.length > 0 ? (
-                filteredCustomers.map((customer) => (
+                filteredCustomers.map((customer) => {
+                  const progress = getLoyaltyProgress(customer);
+                  return (
                   <tr key={customer.id} className="hover:bg-[#FAF5EE] transition-colors group">
                     <td className="py-4 px-5">
                       <div className="flex items-center gap-3">
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shadow-premium-sm flex-shrink-0 ${
+                          progress.isGuest ? 'bg-[#EFE3D3] text-[#6E5A4B] border border-[#DFCEB8]' :
                           customer.tier === 'Platinum' ? 'bg-[#141414] text-[#E8D8C3] border border-[#141414]' :
                           customer.tier === 'Gold' ? 'bg-[#6F4E37] text-[#FCF9F4] border border-[#6F4E37]' : 
                           'bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]'
@@ -334,22 +339,67 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                         </div>
                         <div className="min-w-0">
                           <p className="text-base font-bold text-[#141414]">{customer.name}</p>
-                          <p className="text-sm text-[#7A6758] font-medium mt-0.5">Bergabung {customer.joinDate}</p>
+                          <p className="text-sm text-[#7A6758] font-medium mt-0.5">
+                            {progress.isGuest ? 'Tamu Walk-in Umum' : `Bergabung ${customer.joinDate}`}
+                          </p>
                         </div>
                       </div>
                     </td>
                     <td className="py-4 px-5 text-base font-medium text-[#4A3B31] font-mono whitespace-nowrap">
-                      {customer.phone}
-                    </td>
-                    <td className="py-4 px-5 text-base font-bold text-[#141414] font-mono whitespace-nowrap">
-                      {customer.totalVisits} Kunjungan
+                      {progress.isGuest ? '-' : customer.phone}
                     </td>
                     <td className="py-4 px-5 whitespace-nowrap">
-                      <span className={`inline-flex items-center text-xs font-bold tracking-wider uppercase px-2.5 py-1 rounded-md bg-gradient-to-r ${getTierGradient(customer.tier)}`}>
-                        {customer.tier === 'Platinum' && '★ '}
-                        {customer.tier === 'Gold' && '★ '}
-                        {customer.tier}
-                      </span>
+                      {progress.isGuest ? (
+                        <span className="text-sm text-[#7A6758] italic">Tidak diakumulasi</span>
+                      ) : (
+                        <div>
+                          <p className="text-base font-bold text-[#141414] font-mono">
+                            {progress.visits} Kunjungan
+                          </p>
+                          <p className="text-xs font-semibold text-[#6E5A4B] font-mono mt-0.5">
+                            Rp {progress.omset.toLocaleString('id-ID')}
+                          </p>
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-4 px-5 min-w-[220px]">
+                      {progress.isGuest ? (
+                        <span className="inline-flex items-center text-xs font-bold tracking-wider uppercase px-2.5 py-1 rounded-md bg-[#F5EDE2] text-[#6E5A4B] border border-[#DFCEB8]">
+                          Non-Member
+                        </span>
+                      ) : (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`inline-flex items-center text-xs font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-md bg-gradient-to-r ${getTierGradient(customer.tier)}`}>
+                              {(customer.tier === 'Platinum' || customer.tier === 'Gold') && '★ '}
+                              {customer.tier}
+                            </span>
+                            {progress.discountPercent > 0 && (
+                              <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                Diskon {progress.discountPercent}%
+                              </span>
+                            )}
+                          </div>
+                          {progress.nextTier ? (
+                            <div className="space-y-1">
+                              <div className="w-full h-2 rounded-full bg-[#EFE3D3] overflow-hidden border border-[#DFCEB8]/70">
+                                <div
+                                  className="h-full rounded-full bg-[#6F4E37] transition-all duration-300"
+                                  style={{ width: `${progress.progressPercent}%` }}
+                                />
+                              </div>
+                              <p className="text-[11px] font-medium text-[#6E5A4B] leading-snug">
+                                Menuju <strong className="text-[#4A3323]">{progress.nextTier} ({LOYALTY_THRESHOLDS[progress.nextTier].discountPercent}%)</strong>:{' '}
+                                {progress.visits}/{progress.targetVisits}x atau Rp {progress.omset.toLocaleString('id-ID')}/Rp {(progress.targetOmset || 0).toLocaleString('id-ID')}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] font-semibold text-emerald-700">
+                              Tier tertinggi aktif (Diskon 10% otomatis)
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="py-4 px-5 text-right relative">
                       {canEditCustomer ? (
@@ -407,7 +457,8 @@ export default function CustomerDBView({ customers, onAddCustomer, onEditCustome
                       )}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={5} className="py-10 text-center text-base text-[#6E5A4B] font-semibold">

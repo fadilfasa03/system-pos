@@ -329,6 +329,62 @@ try {
       IF (SELECT count(*) FROM public.stock_movements WHERE service_id = v_retail_id) <> 4 THEN
         RAISE EXCEPTION 'FAIL: expected 4 stock_movements rows (initial, sale, void_restore, restock)';
       END IF;
+
+      -- G. Barbershop Membership Progression (OR rule) + Auto Tier Discount + Guest Exclusion + Void Rollback
+      DECLARE
+        v_member_id UUID := gen_random_uuid();
+        v_mtx1 UUID := gen_random_uuid();
+        v_mtx2 UUID := gen_random_uuid();
+        v_mtx3 UUID := gen_random_uuid();
+        v_guest RECORD;
+        v_mem RECORD;
+      BEGIN
+        -- Walk-in Guest must remain Silver with 0 visits & NULL discount_id despite guest transactions
+        SELECT membership_tier, total_kunjungan, discount_id INTO v_guest
+        FROM public.customers WHERE id = '00000000-0000-0000-0000-000000000000';
+        IF v_guest.membership_tier <> 'Silver' OR v_guest.total_kunjungan <> 0 OR v_guest.discount_id IS NOT NULL THEN
+          RAISE EXCEPTION 'FAIL: Walk-in Guest was polluted: tier=%, visits=%, disc=%', v_guest.membership_tier, v_guest.total_kunjungan, v_guest.discount_id;
+        END IF;
+
+        -- Register new Silver member
+        INSERT INTO public.customers (id, nama_lengkap, nomor_telepon, membership_tier)
+        VALUES (v_member_id, 'Member Uji Barbershop', '081299998888', 'Silver');
+
+        -- Tx 1: Rp 250.000 -> triggers OR rule immediately -> Gold + Gold 5% discount_id
+        INSERT INTO public.transactions (id, customer_id, processed_by, shift_id, therapist_id, payment_method, status, total_amount, discount_amount)
+        VALUES (v_mtx1, v_member_id, v_kasir_id, v_shift_id, v_kapster_id, 'Cash', 'Done', 250000, 0);
+
+        SELECT membership_tier, discount_id, total_omset, total_kunjungan INTO v_mem
+        FROM public.customers WHERE id = v_member_id;
+        IF v_mem.membership_tier <> 'Gold' OR v_mem.discount_id <> 'd0000000-0000-0000-0000-000000000005' THEN
+          RAISE EXCEPTION 'FAIL: Member did not upgrade to Gold (5%%): tier=%, disc=%', v_mem.membership_tier, v_mem.discount_id;
+        END IF;
+
+        -- Tx 2: Rp 450.000 -> total Rp 700.000 (still Gold)
+        INSERT INTO public.transactions (id, customer_id, processed_by, shift_id, therapist_id, payment_method, status, total_amount, discount_amount)
+        VALUES (v_mtx2, v_member_id, v_kasir_id, v_shift_id, v_kapster_id, 'QRIS', 'Done', 450000, 0);
+
+        -- Tx 3: Rp 100.000 -> total Rp 800.000 (>= 750.000) -> Platinum + Platinum 10% discount_id
+        INSERT INTO public.transactions (id, customer_id, processed_by, shift_id, therapist_id, payment_method, status, total_amount, discount_amount)
+        VALUES (v_mtx3, v_member_id, v_kasir_id, v_shift_id, v_kapster_id, 'QRIS', 'Done', 100000, 0);
+
+        SELECT membership_tier, discount_id INTO v_mem FROM public.customers WHERE id = v_member_id;
+        IF v_mem.membership_tier <> 'Platinum' OR v_mem.discount_id <> 'd0000000-0000-0000-0000-000000000010' THEN
+          RAISE EXCEPTION 'FAIL: Member did not upgrade to Platinum (10%%): tier=%, disc=%', v_mem.membership_tier, v_mem.discount_id;
+        END IF;
+
+        -- Void Tx 3 as Owner -> total drops back to Rp 700.000 -> reverts cleanly to Gold (5%)
+        SET LOCAL ROLE authenticated;
+        PERFORM set_config('request.jwt.claims', '{"sub":"0e553900-993e-44f7-8503-195b0c7a537b","email":"owner-terminal@fenina.com","role":"authenticated","user_metadata":{"role":"Owner/Manager"}}', true);
+        SELECT * INTO v_void FROM public.void_transaction_with_pin(v_mtx3, 'Uji rollback tier', NULL, v_owner_id);
+        IF NOT v_void.success THEN RAISE EXCEPTION 'FAIL: void tx3 failed: %', v_void.message; END IF;
+        RESET ROLE;
+
+        SELECT membership_tier, discount_id INTO v_mem FROM public.customers WHERE id = v_member_id;
+        IF v_mem.membership_tier <> 'Gold' OR v_mem.discount_id <> 'd0000000-0000-0000-0000-000000000005' THEN
+          RAISE EXCEPTION 'FAIL: Member did not revert to Gold after void: tier=%, disc=%', v_mem.membership_tier, v_mem.discount_id;
+        END IF;
+      END;
     END $$;
   `, 'End-to-End Login, Transaction, Stock, Commission, Walkin & Void Verification');
 
