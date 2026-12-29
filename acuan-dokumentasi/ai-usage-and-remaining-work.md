@@ -24,7 +24,7 @@ Selama pengerjaan proyek ini, saya menggunakan AI untuk **belajar memahami kode 
 
 | Referensi | Item | Status Saat Ini |
 | :--- | :--- | :--- |
-| `04` / `G-09` | **Cetak Struk Bluetooth/USB (ESC/POS) & Kirim Struk WhatsApp** | Pilihan kertas **58mm/80mm** sudah ada, tetapi cetak masih memakai dialog `window.print()` browser (belum cetak langsung via Web Bluetooth/USB ESC/POS) dan tombol **Kirim Struk WA** belum dibuat. |
+| `04` / `G-09` | **Cetak Struk Bluetooth/USB (ESC/POS)** | Pilihan kertas **58mm/80mm** dan **Kirim Struk WhatsApp (`wa.me` + Salin Teks)** sudah tersedia, tetapi cetak printer thermal masih memakai dialog `window.print()` browser (belum cetak langsung via Web Bluetooth/USB ESC/POS). |
 
 ---
 

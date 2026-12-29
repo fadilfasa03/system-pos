@@ -14,9 +14,18 @@ import {
   MapPin,
   Filter,
   KeyRound,
-  AlertCircle
+  AlertCircle,
+  MessageCircle,
+  Copy,
+  Check
 } from 'lucide-react';
 import { CashShift, Customer, Therapist, Treatment } from '../../types';
+import {
+  buildWhatsAppShareUrl,
+  copyReceiptText,
+  formatWhatsAppReceiptText,
+  isDummyGuestPhone
+} from '../../utils/whatsappReceipt';
 
 type PaperSize = '58mm' | '80mm';
 type HistoryPreset = 'today' | 'shift' | '7days' | 'month' | 'all' | 'custom';
@@ -35,6 +44,7 @@ interface HistoryTransaction {
   id: string;
   created_at: string;
   customer_name: string;
+  customer_phone?: string | null;
   therapist_name: string;
   shift_id: string | null;
   cashier_name: string;
@@ -156,6 +166,9 @@ export default function TransactionHistoryTab({
   const [voidPin, setVoidPin] = useState('');
   const [voidError, setVoidError] = useState<string | null>(null);
   const [isVoiding, setIsVoiding] = useState(false);
+  const [waPhoneInput, setWaPhoneInput] = useState('');
+  const [waError, setWaError] = useState<string | null>(null);
+  const [waCopied, setWaCopied] = useState(false);
 
   const handlePaperSizeChange = (size: PaperSize) => {
     setPaperSize(size);
@@ -186,6 +199,7 @@ export default function TransactionHistoryTab({
           created_at,
           customer_id,
           customer_name,
+          customer_phone,
           therapist_id,
           shift_id,
           payment_method,
@@ -195,7 +209,7 @@ export default function TransactionHistoryTab({
           void_reason,
           void_approved_by,
           approver:users!transactions_void_approved_by_fkey ( nama_lengkap ),
-          customers ( nama_lengkap ),
+          customers ( nama_lengkap, nomor_telepon ),
           therapists ( nama ),
           cash_shifts ( operator_name ),
           transaction_items (
@@ -241,6 +255,7 @@ export default function TransactionHistoryTab({
           id: row.id,
           created_at: row.created_at,
           customer_name: row.customer_name || custJoin?.nama_lengkap || 'Walk-in Customer/Guest',
+          customer_phone: row.customer_phone || custJoin?.nomor_telepon || null,
           therapist_name: therJoin?.nama || (row.therapist_id ? therapists.find((t) => t.id === row.therapist_id)?.nama || '-' : '-'),
           shift_id: row.shift_id || null,
           cashier_name: shiftJoin?.operator_name || activeShift?.operator_name || 'Front Desk',
@@ -312,6 +327,7 @@ export default function TransactionHistoryTab({
           id: item.id,
           created_at: item.created_at || new Date().toISOString(),
           customer_name: cust?.name || 'Walk-in Customer/Guest',
+          customer_phone: cust?.phone || null,
           therapist_name: ther?.nama || '-',
           shift_id: item.metadata?.shift_id || null,
           cashier_name: activeShift?.operator_name || 'Front Desk',
@@ -773,6 +789,13 @@ export default function TransactionHistoryTab({
                               setVoidReason('');
                               setVoidPin('');
                               setVoidError(null);
+                              setWaError(null);
+                              setWaCopied(false);
+                              setWaPhoneInput(
+                                row.customer_phone && !isDummyGuestPhone(row.customer_phone)
+                                  ? row.customer_phone
+                                  : ''
+                              );
                             }}
                             className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] py-2 rounded-xl text-sm font-bold bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8] hover:bg-[#6F4E37] hover:text-[#FCF9F4] hover:border-[#6F4E37] transition-all cursor-pointer"
                           >
@@ -1027,6 +1050,127 @@ export default function TransactionHistoryTab({
 
             {/* Modal Actions */}
             <div className="mt-5 flex flex-col gap-2.5 no-print">
+              {/* WhatsApp Receipt Share (wa.me text + copy) */}
+              <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-2xl p-3.5 space-y-2.5 text-left">
+                <label htmlFor="history-wa-phone" className="text-xs font-bold uppercase tracking-wider text-[#4A3323] flex items-center gap-1.5">
+                  <MessageCircle className="w-4 h-4 text-emerald-700" />
+                  Kirim Struk via WhatsApp
+                </label>
+                <input
+                  id="history-wa-phone"
+                  type="tel"
+                  inputMode="tel"
+                  value={waPhoneInput}
+                  onChange={(e) => {
+                    setWaPhoneInput(e.target.value);
+                    if (waError) setWaError(null);
+                  }}
+                  placeholder="0812xxxx (kosongkan untuk pilih kontak di WA)"
+                  className="w-full min-h-[48px] text-base py-2.5 px-3.5 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-emerald-700 text-[#141414] font-medium placeholder:text-[#9C8B7A]"
+                />
+                {waError && (
+                  <p className="text-xs font-bold text-red-700 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{waError}</span>
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWaError(null);
+                      const dt = new Date(selectedTx.created_at);
+                      const message = formatWhatsAppReceiptText({
+                        receiptNumber: selectedTx.id.substring(0, 8),
+                        dateStr: dt.toLocaleDateString('id-ID', {
+                          timeZone: 'Asia/Jakarta',
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric'
+                        }),
+                        timeStr: dt
+                          .toLocaleTimeString('id-ID', {
+                            timeZone: 'Asia/Jakarta',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
+                          .replace('.', ':'),
+                        cashierName: selectedTx.cashier_name,
+                        therapistName: selectedTx.therapist_name,
+                        customerName: selectedTx.customer_name,
+                        items: selectedTx.items.map((it) => ({
+                          name: it.nama_layanan,
+                          quantity: it.quantity,
+                          unitPrice: it.price_at_sale
+                        })),
+                        subtotal: selectedTx.total_amount + selectedTx.discount_amount,
+                        discountAmount: selectedTx.discount_amount,
+                        grandTotal: selectedTx.total_amount,
+                        paymentMethod: selectedTx.payment_method,
+                        status: selectedTx.status,
+                        voidReason: selectedTx.void_reason
+                      });
+                      const { url, invalidPhone } = buildWhatsAppShareUrl(waPhoneInput, message);
+                      if (invalidPhone) {
+                        setWaError('Format nomor WhatsApp tidak valid (contoh: 081234567890).');
+                        return;
+                      }
+                      window.open(url, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="flex-1 min-h-[46px] bg-emerald-700 text-white font-bold uppercase tracking-wider text-xs sm:text-sm py-2.5 px-3 rounded-xl hover:bg-emerald-800 shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" />
+                    Kirim Struk WA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const dt = new Date(selectedTx.created_at);
+                      const message = formatWhatsAppReceiptText({
+                        receiptNumber: selectedTx.id.substring(0, 8),
+                        dateStr: dt.toLocaleDateString('id-ID', {
+                          timeZone: 'Asia/Jakarta',
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric'
+                        }),
+                        timeStr: dt
+                          .toLocaleTimeString('id-ID', {
+                            timeZone: 'Asia/Jakarta',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })
+                          .replace('.', ':'),
+                        cashierName: selectedTx.cashier_name,
+                        therapistName: selectedTx.therapist_name,
+                        customerName: selectedTx.customer_name,
+                        items: selectedTx.items.map((it) => ({
+                          name: it.nama_layanan,
+                          quantity: it.quantity,
+                          unitPrice: it.price_at_sale
+                        })),
+                        subtotal: selectedTx.total_amount + selectedTx.discount_amount,
+                        discountAmount: selectedTx.discount_amount,
+                        grandTotal: selectedTx.total_amount,
+                        paymentMethod: selectedTx.payment_method,
+                        status: selectedTx.status,
+                        voidReason: selectedTx.void_reason
+                      });
+                      const ok = await copyReceiptText(message);
+                      if (ok) {
+                        setWaCopied(true);
+                        setTimeout(() => setWaCopied(false), 2000);
+                      }
+                    }}
+                    className="min-h-[46px] px-3.5 bg-[#FCF9F4] text-[#4A3323] border border-[#DFCEB8] font-bold uppercase tracking-wider text-xs py-2.5 rounded-xl hover:bg-[#F2E7D8] cursor-pointer flex justify-center items-center gap-1.5 transition-colors shrink-0"
+                    title="Salin teks struk ke clipboard"
+                  >
+                    {waCopied ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+                    {waCopied ? 'Tersalin' : 'Salin'}
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="button"
                 onClick={() => window.print()}

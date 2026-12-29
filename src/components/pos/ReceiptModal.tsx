@@ -1,6 +1,12 @@
 import React from 'react';
-import { CheckCircle, FileText, Phone, Instagram, MapPin, Scissors, Wallet, RotateCcw, Printer, KeyRound, AlertCircle } from 'lucide-react';
+import { CheckCircle, FileText, Phone, Instagram, MapPin, Scissors, Wallet, RotateCcw, Printer, KeyRound, AlertCircle, MessageCircle, Copy, Check } from 'lucide-react';
 import { CartItem, Customer, Discount, CashShift } from '../../types';
+import {
+  buildWhatsAppShareUrl,
+  copyReceiptText,
+  formatWhatsAppReceiptText,
+  isDummyGuestPhone
+} from '../../utils/whatsappReceipt';
 
 type ReceiptPaperSize = '58mm' | '80mm';
 const PAPER_SIZE_STORAGE_KEY = 'fsrms_receipt_paper_size';
@@ -8,6 +14,7 @@ const PAPER_SIZE_STORAGE_KEY = 'fsrms_receipt_paper_size';
 interface ReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
+  transactionId?: string | null;
   activeShift: CashShift | null;
   therapistName?: string;
   capturedCustomerName: string;
@@ -37,6 +44,7 @@ interface ReceiptModalProps {
 export default function ReceiptModal({
   isOpen,
   onClose,
+  transactionId = null,
   activeShift,
   therapistName,
   capturedCustomerName,
@@ -64,6 +72,9 @@ export default function ReceiptModal({
 }: ReceiptModalProps) {
   // State to capture actual cash received from customer (must stay above early return — Rules of Hooks)
   const [customCashPaid, setCustomCashPaid] = React.useState<string>('');
+  const [waPhoneInput, setWaPhoneInput] = React.useState<string>('');
+  const [waError, setWaError] = React.useState<string | null>(null);
+  const [waCopied, setWaCopied] = React.useState<boolean>(false);
   const [paperSize, setPaperSize] = React.useState<ReceiptPaperSize>(() => {
     try {
       const saved = localStorage.getItem(PAPER_SIZE_STORAGE_KEY);
@@ -72,10 +83,17 @@ export default function ReceiptModal({
     return '58mm';
   });
 
-  // Reset cash received input whenever receipt modal opens/closes so previous customer's amount never carries over
+  // Reset cash received & pre-fill customer WhatsApp phone whenever receipt modal opens/closes
   React.useEffect(() => {
     setCustomCashPaid('');
-  }, [isOpen]);
+    setWaError(null);
+    setWaCopied(false);
+    if (isOpen && activeCustomer?.phone && !isDummyGuestPhone(activeCustomer.phone)) {
+      setWaPhoneInput(activeCustomer.phone);
+    } else {
+      setWaPhoneInput('');
+    }
+  }, [isOpen, activeCustomer?.phone]);
 
   const handlePaperSizeChange = (size: ReceiptPaperSize) => {
     setPaperSize(size);
@@ -97,6 +115,48 @@ export default function ReceiptModal({
   const cashPaidVal = customCashPaid ? parseFloat(customCashPaid) : grandTotal;
   const cashPaid = paymentMethod === 'Cash' ? (isNaN(cashPaidVal) ? grandTotal : cashPaidVal) : grandTotal;
   const changeAmount = Math.max(0, cashPaid - grandTotal);
+
+  const buildWaMessage = () =>
+    formatWhatsAppReceiptText({
+      receiptNumber: transactionId ? transactionId.substring(0, 8) : null,
+      dateStr: formattedDate,
+      timeStr: formattedTime,
+      cashierName: kasirName,
+      therapistName: therapistName || null,
+      customerName: currentCustomerName,
+      items: cart.map((item) => ({
+        name: item.treatment.nama_layanan,
+        quantity: item.quantity,
+        unitPrice: item.treatment.harga_jual
+      })),
+      subtotal,
+      discountAmount,
+      discountLabel: activeDiscount?.nama || null,
+      grandTotal,
+      paymentMethod,
+      cashPaid: paymentMethod === 'Cash' ? cashPaid : undefined,
+      changeAmount: paymentMethod === 'Cash' ? changeAmount : undefined,
+      status: 'Done'
+    });
+
+  const handleSendWhatsApp = () => {
+    setWaError(null);
+    const message = buildWaMessage();
+    const { url, invalidPhone } = buildWhatsAppShareUrl(waPhoneInput, message);
+    if (invalidPhone) {
+      setWaError('Format nomor WhatsApp tidak valid (contoh: 081234567890).');
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyWhatsAppText = async () => {
+    const ok = await copyReceiptText(buildWaMessage());
+    if (ok) {
+      setWaCopied(true);
+      setTimeout(() => setWaCopied(false), 2000);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans">
@@ -371,6 +431,51 @@ export default function ReceiptModal({
               </div>
             </div>
           )}
+
+          {/* WhatsApp Receipt Share (wa.me text + copy) */}
+          <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-2xl p-3.5 space-y-2.5 text-left">
+            <label htmlFor="receipt-wa-phone" className="text-xs font-bold uppercase tracking-wider text-[#4A3323] flex items-center gap-1.5">
+              <MessageCircle className="w-4 h-4 text-emerald-700" />
+              Kirim Struk via WhatsApp
+            </label>
+            <input
+              id="receipt-wa-phone"
+              type="tel"
+              inputMode="tel"
+              value={waPhoneInput}
+              onChange={(e) => {
+                setWaPhoneInput(e.target.value);
+                if (waError) setWaError(null);
+              }}
+              placeholder="0812xxxx (kosongkan untuk pilih kontak di WA)"
+              className="w-full min-h-[48px] text-base py-2.5 px-3.5 rounded-xl border border-[#DFCEB8] bg-[#FCF9F4] focus:outline-none focus:border-emerald-700 text-[#141414] font-medium placeholder:text-[#9C8B7A]"
+            />
+            {waError && (
+              <p className="text-xs font-bold text-red-700 flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{waError}</span>
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleSendWhatsApp}
+                className="flex-1 min-h-[46px] bg-emerald-700 text-white font-bold uppercase tracking-wider text-xs sm:text-sm py-2.5 px-3 rounded-xl hover:bg-emerald-800 shadow-premium-sm cursor-pointer flex justify-center items-center gap-2 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                Kirim Struk WA
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyWhatsAppText}
+                className="min-h-[46px] px-3.5 bg-[#FCF9F4] text-[#4A3323] border border-[#DFCEB8] font-bold uppercase tracking-wider text-xs py-2.5 rounded-xl hover:bg-[#F2E7D8] cursor-pointer flex justify-center items-center gap-1.5 transition-colors shrink-0"
+                title="Salin teks struk ke clipboard"
+              >
+                {waCopied ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
+                {waCopied ? 'Tersalin' : 'Salin'}
+              </button>
+            </div>
+          </div>
 
           <button
             type="button"
