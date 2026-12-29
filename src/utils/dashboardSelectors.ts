@@ -3,11 +3,14 @@
 // FSRMS v2.0 — Pure Selector Functions for Dashboard ViewModels
 // =========================================================================
 
+import type { PaymentMethodBreakdown } from './dashboardReport';
+
 export interface SelectorOfflineQueueItem {
   id: string;
   type: string;
   metadata?: {
     total_amount?: number;
+    discount_amount?: number;
     customer_id?: string | null;
     service_ids?: string[];
     payment_method?: string | null;
@@ -16,6 +19,7 @@ export interface SelectorOfflineQueueItem {
     starting_cash?: number;
     actual_cash?: number;
     expected_cash?: number;
+    end_time?: string;
   };
   created_at?: string;
 }
@@ -23,11 +27,24 @@ export interface SelectorOfflineQueueItem {
 export interface SelectorOnlineTransaction {
   id: string;
   total_amount: number;
+  discount_amount?: number;
   customer_id?: string | null;
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
   shift_id?: string | null;
   created_at?: string;
-  transaction_items?: Array<{ service_id: string }>;
+  transaction_items?: Array<{ service_id: string; quantity?: number }>;
+}
+
+function isTimestampInRange(
+  iso: string | undefined,
+  startIso?: string,
+  endExclusiveIso?: string
+): boolean {
+  if (!startIso && !endExclusiveIso) return true;
+  const itemTime = iso ? new Date(iso).getTime() : Date.now();
+  if (startIso && itemTime < new Date(startIso).getTime()) return false;
+  if (endExclusiveIso && itemTime >= new Date(endExclusiveIso).getTime()) return false;
+  return true;
 }
 
 const FALLBACK_GUEST_ID = '00000000-0000-0000-0000-000000000000';
@@ -45,15 +62,13 @@ export function isGuestId(id?: string | null): boolean {
 export function selectRevenue(
   onlineSum: number,
   offlineQueue: SelectorOfflineQueueItem[],
-  startOfDayStr?: string
+  startOfDayStr?: string,
+  endExclusiveStr?: string
 ): number {
   const offlineSum = offlineQueue
     .filter(item => {
       if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return false;
-      if (!startOfDayStr) return true;
-      const itemTime = item.created_at ? new Date(item.created_at).getTime() : Date.now();
-      const startOfDayTime = new Date(startOfDayStr).getTime();
-      return itemTime >= startOfDayTime;
+      return isTimestampInRange(item.created_at, startOfDayStr, endExclusiveStr);
     })
     .reduce((sum, item) => sum + (Number(item.metadata?.total_amount) || 0), 0);
   return onlineSum + offlineSum;
@@ -65,14 +80,12 @@ export function selectRevenue(
 export function selectTransactionCount(
   onlineCount: number,
   offlineQueue: SelectorOfflineQueueItem[],
-  startOfDayStr?: string
+  startOfDayStr?: string,
+  endExclusiveStr?: string
 ): number {
   const offlineCount = offlineQueue.filter(item => {
     if (item.type !== 'CREATE_TRANSACTION') return false;
-    if (!startOfDayStr) return true;
-    const itemTime = item.created_at ? new Date(item.created_at).getTime() : Date.now();
-    const startOfDayTime = new Date(startOfDayStr).getTime();
-    return itemTime >= startOfDayTime;
+    return isTimestampInRange(item.created_at, startOfDayStr, endExclusiveStr);
   }).length;
   return onlineCount + offlineCount;
 }
@@ -136,7 +149,9 @@ export function selectAverageTicketSize(revenue: number, count: number): number 
  */
 export function selectGuestRatio(
   onlineTxs: SelectorOnlineTransaction[],
-  offlineQueue: SelectorOfflineQueueItem[]
+  offlineQueue: SelectorOfflineQueueItem[],
+  startIso?: string,
+  endExclusiveIso?: string
 ): number {
   let guestCount = 0;
   let totalCount = 0;
@@ -147,8 +162,10 @@ export function selectGuestRatio(
     guestCount += onlineTxs.filter(tx => isGuestId(tx.customer_id)).length;
   }
 
-  // Process offline
-  const offlineTxs = offlineQueue.filter(item => item.type === 'CREATE_TRANSACTION');
+  // Process offline (within range)
+  const offlineTxs = offlineQueue.filter(
+    item => item.type === 'CREATE_TRANSACTION' && isTimestampInRange(item.created_at, startIso, endExclusiveIso)
+  );
   totalCount += offlineTxs.length;
   guestCount += offlineTxs.filter(item => isGuestId(item.metadata?.customer_id)).length;
 
@@ -180,13 +197,20 @@ export function selectSyncStatus(
 export function selectTopServices(
   onlineCounts: Record<string, number>,
   offlineQueue: SelectorOfflineQueueItem[],
-  services: Array<{ id: string; nama_layanan: string }>
+  services: Array<{ id: string; nama_layanan: string }>,
+  startIso?: string,
+  endExclusiveIso?: string
 ): Array<{ name: string; count: number; percentage: number; color: string; textClass: string }> {
   const counts: Record<string, number> = { ...onlineCounts };
 
-  // Aggregate offline queue metadata
+  // Aggregate offline queue metadata within date range
   offlineQueue
-    .filter(item => item.type === 'CREATE_TRANSACTION' && item.metadata?.service_ids)
+    .filter(
+      item =>
+        item.type === 'CREATE_TRANSACTION' &&
+        item.metadata?.service_ids &&
+        isTimestampInRange(item.created_at, startIso, endExclusiveIso)
+    )
     .forEach(item => {
       item.metadata?.service_ids?.forEach(svcId => {
         counts[svcId] = (counts[svcId] || 0) + 1;
@@ -210,47 +234,95 @@ export function selectTopServices(
       };
     })
     .sort((a, b) => b.count - a.count)
-    .slice(0, 3)
+    .slice(0, 5)
     .map((item, idx) => ({
       ...item,
-      color: colors[idx] || colors[0],
-      textClass: textClasses[idx] || textClasses[0]
+      color: colors[idx % colors.length],
+      textClass: textClasses[idx % textClasses.length]
     }));
 }
 
-export function selectPaymentMethodSplits(
+export function selectPaymentMethodBreakdown(
   onlineTxs: SelectorOnlineTransaction[],
-  offlineQueue: SelectorOfflineQueueItem[]
-): { Cash: number; QRIS: number; BankTransfer: number } {
-  const splits = { Cash: 0, QRIS: 0, BankTransfer: 0 };
+  offlineQueue: SelectorOfflineQueueItem[],
+  startIso?: string,
+  endExclusiveIso?: string
+): PaymentMethodBreakdown {
+  const seenIds = new Set<string>();
+  const buckets = {
+    Cash: { amount: 0, count: 0 },
+    QRIS: { amount: 0, count: 0 },
+    BankTransfer: { amount: 0, count: 0 },
+  };
 
   if (Array.isArray(onlineTxs)) {
     onlineTxs.forEach(tx => {
-      if (tx.payment_method === 'Cash') splits.Cash += tx.total_amount;
-      else if (tx.payment_method === 'QRIS') splits.QRIS += tx.total_amount;
-      else if (tx.payment_method === 'Bank Transfer') splits.BankTransfer += tx.total_amount;
+      if (tx.id) seenIds.add(tx.id);
+      const amt = Number(tx.total_amount) || 0;
+      if (tx.payment_method === 'Cash') {
+        buckets.Cash.amount += amt;
+        buckets.Cash.count += 1;
+      } else if (tx.payment_method === 'QRIS') {
+        buckets.QRIS.amount += amt;
+        buckets.QRIS.count += 1;
+      } else if (tx.payment_method === 'Bank Transfer') {
+        buckets.BankTransfer.amount += amt;
+        buckets.BankTransfer.count += 1;
+      }
     });
   }
 
   if (Array.isArray(offlineQueue)) {
     offlineQueue
-      .filter(item => item.type === 'CREATE_TRANSACTION' && item.metadata)
+      .filter(
+        item =>
+          item.type === 'CREATE_TRANSACTION' &&
+          item.metadata &&
+          isTimestampInRange(item.created_at, startIso, endExclusiveIso)
+      )
       .forEach(item => {
+        if (item.id && seenIds.has(item.id)) return;
+        if (item.id) seenIds.add(item.id);
         const pm = (item.metadata as any)?.payment_method;
         const amt = Number(item.metadata?.total_amount) || 0;
-        if (pm === 'Cash') splits.Cash += amt;
-        else if (pm === 'QRIS') splits.QRIS += amt;
-        else if (pm === 'Bank Transfer') splits.BankTransfer += amt;
+        if (pm === 'Cash') {
+          buckets.Cash.amount += amt;
+          buckets.Cash.count += 1;
+        } else if (pm === 'QRIS') {
+          buckets.QRIS.amount += amt;
+          buckets.QRIS.count += 1;
+        } else if (pm === 'Bank Transfer') {
+          buckets.BankTransfer.amount += amt;
+          buckets.BankTransfer.count += 1;
+        }
       });
   }
 
-  const total = splits.Cash + splits.QRIS + splits.BankTransfer;
-  if (total === 0) return { Cash: 0, QRIS: 0, BankTransfer: 0 };
+  const totalAmount = buckets.Cash.amount + buckets.QRIS.amount + buckets.BankTransfer.amount;
+  const totalCount = buckets.Cash.count + buckets.QRIS.count + buckets.BankTransfer.count;
+
+  const pct = (val: number) => (totalAmount > 0 ? Math.round((val / totalAmount) * 100) : 0);
 
   return {
-    Cash: Math.round((splits.Cash / total) * 100),
-    QRIS: Math.round((splits.QRIS / total) * 100),
-    BankTransfer: Math.round((splits.BankTransfer / total) * 100)
+    Cash: { ...buckets.Cash, percentage: pct(buckets.Cash.amount) },
+    QRIS: { ...buckets.QRIS, percentage: pct(buckets.QRIS.amount) },
+    BankTransfer: { ...buckets.BankTransfer, percentage: pct(buckets.BankTransfer.amount) },
+    totalAmount,
+    totalCount,
+  };
+}
+
+export function selectPaymentMethodSplits(
+  onlineTxs: SelectorOnlineTransaction[],
+  offlineQueue: SelectorOfflineQueueItem[],
+  startIso?: string,
+  endExclusiveIso?: string
+): { Cash: number; QRIS: number; BankTransfer: number } {
+  const breakdown = selectPaymentMethodBreakdown(onlineTxs, offlineQueue, startIso, endExclusiveIso);
+  return {
+    Cash: breakdown.Cash.percentage,
+    QRIS: breakdown.QRIS.percentage,
+    BankTransfer: breakdown.BankTransfer.percentage,
   };
 }
 

@@ -170,6 +170,7 @@ export interface CashShift {
   starting_cash: number;
   expected_cash: number;
   actual_cash?: number;
+  closing_notes?: string | null;
   status: 'Open' | 'Closed';
   start_time?: string;     // ISO 8601
   end_time?: string;       // ISO 8601

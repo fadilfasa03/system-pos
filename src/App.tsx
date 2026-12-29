@@ -63,6 +63,7 @@ import {
   selectTopServices,
   selectAverageTicketSize,
   selectPaymentMethodSplits,
+  selectPaymentMethodBreakdown,
   selectMembershipTierCounts,
   selectShiftSummary,
   selectBookingStatistics,
@@ -70,6 +71,10 @@ import {
   selectHybridRevenueSeries,
   HybridRevenueResult
 } from './utils/dashboardSelectors';
+import {
+  buildPresetDateRange,
+  type DashboardDateRange
+} from './utils/dashboardReport';
 
 import { Treatment, Customer, Appointment, Discount, SystemUser, Therapist, WalkinQueueItem } from './types';
 import { getQueueCount, safeAddToQueue, getOfflineSalesAggregate, bootstrapPublicCredentials, openSecureDB } from './utils/storageEngine';
@@ -280,7 +285,24 @@ export default function App() {
 
   // Network connection state reading from native browser API
   const [isOnline, setIsOnline] = useState(typeof window !== 'undefined' ? navigator.onLine : true);
-  const { offlineQueue, quarantinedCount: hookQuarantinedCount, activeShift, systemSnapshot, clockDrift, integrityReport, onlineSalesData, refetch: refetchDashboard } = useDashboardData(isOnline, userRole);
+  const [dashboardDateRange, setDashboardDateRange] = useState<DashboardDateRange>(() => buildPresetDateRange('today'));
+  const effectiveDashboardRange = useMemo(
+    () => (userRole === 'Owner/Manager' ? dashboardDateRange : buildPresetDateRange('today')),
+    [userRole, dashboardDateRange]
+  );
+  const {
+    offlineQueue,
+    quarantinedCount: hookQuarantinedCount,
+    activeShift,
+    activeShiftTxs,
+    systemSnapshot,
+    clockDrift,
+    integrityReport,
+    dateBoundaries,
+    onlineSalesData,
+    isLoading: isLoadingDashboard,
+    refetch: refetchDashboard
+  } = useDashboardData(isOnline, userRole, effectiveDashboardRange);
   const pendingSyncCount = offlineQueue.length;
   const quarantinedCount = hookQuarantinedCount;
   const syncStatus = selectSyncStatus(isOnline, pendingSyncCount, quarantinedCount);
@@ -644,25 +666,68 @@ export default function App() {
     } catch { /* ignore */ }
   };
 
-  // Derived state from useDashboardData and selectors
-  const startOfDay = useMemo(() => getAsiaJakartaStartOfDay(), []);
-  const startOfYesterday = useMemo(() => getAsiaJakartaYesterdayStart(startOfDay), [startOfDay]);
+  // Derived state from useDashboardData and selectors (synced to global date filter for Owner)
+  const totalSalesToday = useMemo(
+    () => selectRevenue(onlineSalesData.sum, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso),
+    [onlineSalesData.sum, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]
+  );
+  const successTransactionsCount = useMemo(
+    () => selectTransactionCount(onlineSalesData.count, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso),
+    [onlineSalesData.count, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]
+  );
 
-  const totalSalesToday = useMemo(() => selectRevenue(onlineSalesData.sum, offlineQueue, startOfDay), [onlineSalesData.sum, offlineQueue, startOfDay]);
-  const successTransactionsCount = useMemo(() => selectTransactionCount(onlineSalesData.count, offlineQueue, startOfDay), [onlineSalesData.count, offlineQueue, startOfDay]);
+  const yesterdaySales = useMemo(
+    () => selectYesterdayRevenue(onlineSalesData.yesterdaySum || 0, offlineQueue, dateBoundaries.prevStartIso, dateBoundaries.startIso),
+    [onlineSalesData.yesterdaySum, offlineQueue, dateBoundaries.prevStartIso, dateBoundaries.startIso]
+  );
+  const yesterdayTransactionsCount = useMemo(
+    () => selectYesterdayTransactionCount(onlineSalesData.yesterdayCount || 0, offlineQueue, dateBoundaries.prevStartIso, dateBoundaries.startIso),
+    [onlineSalesData.yesterdayCount, offlineQueue, dateBoundaries.prevStartIso, dateBoundaries.startIso]
+  );
 
-  const yesterdaySales = useMemo(() => selectYesterdayRevenue(onlineSalesData.yesterdaySum || 0, offlineQueue, startOfYesterday, startOfDay), [onlineSalesData.yesterdaySum, offlineQueue, startOfYesterday, startOfDay]);
-  const yesterdayTransactionsCount = useMemo(() => selectYesterdayTransactionCount(onlineSalesData.yesterdayCount || 0, offlineQueue, startOfYesterday, startOfDay), [onlineSalesData.yesterdayCount, offlineQueue, startOfYesterday, startOfDay]);
+  const totalDiscount = useMemo(() => {
+    const startMs = new Date(dateBoundaries.startIso).getTime();
+    const endMs = new Date(dateBoundaries.endExclusiveIso).getTime();
+    const offlineDiscount = offlineQueue
+      .filter(item => {
+        if (item.type !== 'CREATE_TRANSACTION' || !item.metadata) return false;
+        const t = item.created_at ? new Date(item.created_at).getTime() : Date.now();
+        return t >= startMs && t < endMs;
+      })
+      .reduce((acc, item) => acc + (Number(item.metadata?.discount_amount) || 0), 0);
+    return (Number(onlineSalesData.totalDiscount) || 0) + offlineDiscount;
+  }, [onlineSalesData.totalDiscount, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]);
 
-  const guestRatio = useMemo(() => selectGuestRatio(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
-  const topServices = useMemo(() => selectTopServices(onlineSalesData.serviceCounts, offlineQueue, treatments), [onlineSalesData.serviceCounts, offlineQueue, treatments]);
+  const guestRatio = useMemo(
+    () => selectGuestRatio(onlineSalesData.rawTxs, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso),
+    [onlineSalesData.rawTxs, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]
+  );
+  const topServices = useMemo(
+    () => selectTopServices(onlineSalesData.serviceCounts, offlineQueue, treatments, dateBoundaries.startIso, dateBoundaries.endExclusiveIso),
+    [onlineSalesData.serviceCounts, offlineQueue, treatments, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]
+  );
 
-  const averageTicketSize = useMemo(() => selectAverageTicketSize(totalSalesToday, successTransactionsCount), [totalSalesToday, successTransactionsCount]);
-  const paymentMethodSplits = useMemo(() => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue), [onlineSalesData.rawTxs, offlineQueue]);
+  const averageTicketSize = useMemo(
+    () => selectAverageTicketSize(totalSalesToday, successTransactionsCount),
+    [totalSalesToday, successTransactionsCount]
+  );
+  const paymentMethodBreakdown = useMemo(
+    () => selectPaymentMethodBreakdown(onlineSalesData.rawTxs, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso),
+    [onlineSalesData.rawTxs, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]
+  );
+  const paymentMethodSplits = useMemo(
+    () => selectPaymentMethodSplits(onlineSalesData.rawTxs, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso),
+    [onlineSalesData.rawTxs, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]
+  );
   const membershipTierCounts = useMemo(() => selectMembershipTierCounts(customers), [customers]);
   const shiftSummary = useMemo(
-    () => selectShiftSummary(activeShift, onlineSalesData.recentTxs || onlineSalesData.rawTxs, offlineQueue),
-    [activeShift, onlineSalesData.recentTxs, onlineSalesData.rawTxs, offlineQueue]
+    () =>
+      selectShiftSummary(
+        activeShift,
+        activeShiftTxs.length > 0 ? activeShiftTxs : (onlineSalesData.recentTxs || onlineSalesData.rawTxs),
+        offlineQueue
+      ),
+    [activeShift, activeShiftTxs, onlineSalesData.recentTxs, onlineSalesData.rawTxs, offlineQueue]
   );
   const bookingStats = useMemo(() => selectBookingStatistics(appointments), [appointments]);
   const systemDiagnostics = useMemo(() => selectSystemDiagnostics(userRole, systemSnapshot, clockDrift, integrityReport), [userRole, systemSnapshot, clockDrift, integrityReport]);
@@ -673,37 +738,44 @@ export default function App() {
 
   const hybridRevenue = useMemo(() => selectHybridRevenueSeries(onlineSalesData.serverRevenue, offlineQueue), [onlineSalesData.serverRevenue, offlineQueue]);
 
-  // Combine hourly activity
+  // Combine hourly activity within selected date range (Asia/Jakarta)
   const activityData = useMemo(() => {
     const combinedHourly: Record<string, { value: number, amount: number }> = {};
-    for (let i = 9; i <= 20; i++) {
+    for (let i = 9; i <= 21; i++) {
       const label = `${i.toString().padStart(2, '0')}:00`;
       combinedHourly[label] = { value: 0, amount: 0 };
     }
 
     const mergeHourly = (source: Record<string, { value: number, amount: number }>) => {
       Object.entries(source || {}).forEach(([hour, data]) => {
-         if (combinedHourly[hour]) {
-           combinedHourly[hour].value += data.value;
-           combinedHourly[hour].amount += data.amount;
-         }
+         if (!combinedHourly[hour]) combinedHourly[hour] = { value: 0, amount: 0 };
+         combinedHourly[hour].value += data.value;
+         combinedHourly[hour].amount += data.amount;
        });
     };
 
     mergeHourly(onlineSalesData.hourlyActivity || {});
 
-    // Merge offline hourly from metadata
+    const startMs = new Date(dateBoundaries.startIso).getTime();
+    const endMs = new Date(dateBoundaries.endExclusiveIso).getTime();
+
+    // Merge offline hourly from metadata only within selected date boundaries
     offlineQueue
       .filter(item => item.type === 'CREATE_TRANSACTION' && item.metadata)
       .forEach(item => {
          const dateStr = item.created_at;
          if (dateStr) {
-            const hour = new Date(dateStr).getHours();
-            const label = `${hour.toString().padStart(2, '0')}:00`;
-            if (combinedHourly[label]) {
-               combinedHourly[label].value += 1;
-               combinedHourly[label].amount += Number(item.metadata?.total_amount) || 0;
-            }
+            const t = new Date(dateStr).getTime();
+            if (t < startMs || t >= endMs) return;
+            const hourStr = new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Jakarta',
+              hour: '2-digit',
+              hour12: false,
+            }).format(new Date(dateStr));
+            const label = `${hourStr.padStart(2, '0')}:00`;
+            if (!combinedHourly[label]) combinedHourly[label] = { value: 0, amount: 0 };
+            combinedHourly[label].value += 1;
+            combinedHourly[label].amount += Number(item.metadata?.total_amount) || 0;
          }
       });
 
@@ -712,7 +784,11 @@ export default function App() {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, data]) => {
         if (data.amount > maxHourlyAmount) maxHourlyAmount = data.amount;
-        const rpFormatted = data.amount > 0 ? `Rp ${(data.amount / 1000).toFixed(0)}K` : 'Rp 0';
+        const rpFormatted = data.amount >= 1000000
+          ? `Rp ${(data.amount / 1000000).toFixed(1).replace('.0', '')} jt`
+          : data.amount >= 1000
+            ? `Rp ${(data.amount / 1000).toFixed(0)}K`
+            : `Rp ${data.amount}`;
         return {
           label,
           value: data.amount,
@@ -727,7 +803,7 @@ export default function App() {
     }
 
     return activity;
-  }, [onlineSalesData.hourlyActivity, offlineQueue]);
+  }, [onlineSalesData.hourlyActivity, offlineQueue, dateBoundaries.startIso, dateBoundaries.endExclusiveIso]);
 
   const loadQueueCounts = async () => {
     refetchDashboard();
@@ -742,7 +818,8 @@ export default function App() {
     const handleSyncComplete = () => {
       loadQueueCounts();
       if (isOnline) {
-        queryClient.invalidateQueries({ queryKey: ['dashboard-sales', getAsiaJakartaStartOfDay()] });
+        queryClient.invalidateQueries({ queryKey: ['dashboard-sales'] });
+        queryClient.invalidateQueries({ queryKey: ['dashboard-active-shift-txs'] });
         queryClient.invalidateQueries({ queryKey: ['transactions'] });
         fetchServices();
         fetchCustomers(); // FIX: Refresh customers after sync so newly-synced records appear in the UI
@@ -2184,11 +2261,13 @@ export default function App() {
                   successTransactionsCount={successTransactionsCount}
                   yesterdaySales={yesterdaySales}
                   yesterdayTransactionsCount={yesterdayTransactionsCount}
+                  totalDiscount={totalDiscount}
                   guestRatio={guestRatio}
                   topServices={topServices}
                   activityData={activityData}
                   averageTicketSize={averageTicketSize}
                   paymentMethodSplits={paymentMethodSplits}
+                  paymentMethodBreakdown={paymentMethodBreakdown}
                   membershipTierCounts={membershipTierCounts}
                   shiftSummary={shiftSummary}
                   bookingStats={bookingStats}
@@ -2196,6 +2275,10 @@ export default function App() {
                   safeModeViewModel={safeModeViewModel}
                   isOnline={isOnline}
                   hybridRevenue={hybridRevenue}
+                  dateRange={dashboardDateRange}
+                  onDateRangeChange={setDashboardDateRange}
+                  dateBoundaries={dateBoundaries}
+                  isLoadingDashboard={isLoadingDashboard}
                 />
               </Suspense>
             ) : (

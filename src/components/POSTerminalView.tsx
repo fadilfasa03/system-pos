@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { RefreshCw, Banknote, AlertCircle, ShoppingBag, Receipt } from 'lucide-react';
+import { RefreshCw, Banknote, AlertCircle, ShoppingBag, Receipt, ClipboardList } from 'lucide-react';
 import { Treatment, CartItem, Customer, Discount, CashShift, OfflineTransaction, Therapist } from '../types';
 import { safeAddToQueue, saveActiveShift, loadActiveShift, clearActiveShift, openSecureDB, updateQueuedTransactionCustomer } from '../utils/storageEngine';
 import { compressImage } from '../lib/imageCompressor';
@@ -17,6 +17,7 @@ import CartPanel from './pos/CartPanel';
 import CustomerSelector from './pos/CustomerSelector';
 import ReceiptModal from './pos/ReceiptModal';
 import TransactionHistoryTab from './pos/TransactionHistoryTab';
+import ShiftRecapTab from './pos/ShiftRecapTab';
 
 type PaymentMethod = 'Cash' | 'QRIS' | 'Bank Transfer';
 type OfflineVerificationMode = 'sender' | 'photo';
@@ -74,7 +75,14 @@ export default function POSTerminalView({
   isMobile = false,
   userRole = 'Kasir/Front Desk',
 }: POSTerminalViewProps) {
-  const [posSubTab, setPosSubTab] = useState<'kasir' | 'history'>('kasir');
+  const isOwner = userRole === 'Owner/Manager';
+  const [posSubTab, setPosSubTab] = useState<'kasir' | 'history' | 'shifts'>('kasir');
+
+  useEffect(() => {
+    if (!isOwner && posSubTab !== 'kasir') {
+      setPosSubTab('kasir');
+    }
+  }, [isOwner, posSubTab]);
   const cleanCashierId = (currentUser?.id && currentUser.id !== 'undefined' && currentUser.id !== 'null' && currentUser.id.trim() !== '')
     ? currentUser.id
     : 'd0000000-0000-0000-0000-000000000001';
@@ -184,6 +192,7 @@ export default function POSTerminalView({
   const [startingCashInput, setStartingCashInput] = useState('');
   const [operatorNameInput, setOperatorNameInput] = useState('');
   const [actualCashInput, setActualCashInput] = useState('');
+  const [closingNotesInput, setClosingNotesInput] = useState('');
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
 
   // Restore activeShift from IndexedDB
@@ -355,11 +364,13 @@ export default function POSTerminalView({
       }
     }
 
+    const trimmedNotes = closingNotesInput.trim() || null;
     const payload = {
       id: activeShift.id,
       end_time: new Date().toISOString(),
       actual_cash: isNaN(actualCash) ? 0 : actualCash,
       expected_cash: isNaN(expectedCash) ? 0 : expectedCash,
+      closing_notes: trimmedNotes,
       status: 'Closed'
     };
 
@@ -372,6 +383,7 @@ export default function POSTerminalView({
             end_time: payload.end_time,
             actual_cash: payload.actual_cash,
             expected_cash: payload.expected_cash,
+            closing_notes: payload.closing_notes,
             status: 'Closed'
           })
           .eq('id', payload.id);
@@ -391,6 +403,7 @@ export default function POSTerminalView({
     setActiveShift(null);
     setOperatorNameInput('');
     setActualCashInput('');
+    setClosingNotesInput('');
     setIsCloseShiftModalOpen(false);
 
     if (typeof window !== 'undefined') {
@@ -1094,36 +1107,51 @@ export default function POSTerminalView({
         }
       `}} />
 
-      {/* Sub-tab Navigation Bar: Kasir POS | Riwayat Transaksi */}
-      <div className="flex flex-wrap items-center justify-between gap-3 flex-shrink-0 no-print">
-        <div className="inline-flex items-center gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8] shadow-xs">
-          <button
-            type="button"
-            id="pos-subtab-kasir"
-            onClick={() => setPosSubTab('kasir')}
-            className={`px-4 min-h-[44px] py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              posSubTab === 'kasir'
-                ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
-                : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
-            }`}
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Kasir POS</span>
-          </button>
-          <button
-            type="button"
-            id="pos-subtab-history"
-            onClick={() => setPosSubTab('history')}
-            className={`px-4 min-h-[44px] py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
-              posSubTab === 'history'
-                ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
-                : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
-            }`}
-          >
-            <Receipt className="w-4 h-4" />
-            <span>Riwayat Transaksi</span>
-          </button>
-        </div>
+      {/* Sub-tab Navigation Bar (Owner Only: Kasir POS | Riwayat Transaksi | Rekap Shift) + Shift Status */}
+      <div className={`flex flex-wrap items-center gap-3 flex-shrink-0 no-print ${isOwner ? 'justify-between' : 'justify-end'}`}>
+        {isOwner && (
+          <div className="inline-flex items-center gap-1 bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8] shadow-xs">
+            <button
+              type="button"
+              id="pos-subtab-kasir"
+              onClick={() => setPosSubTab('kasir')}
+              className={`px-4 min-h-[44px] py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                posSubTab === 'kasir'
+                  ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                  : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Kasir POS</span>
+            </button>
+            <button
+              type="button"
+              id="pos-subtab-history"
+              onClick={() => setPosSubTab('history')}
+              className={`px-4 min-h-[44px] py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                posSubTab === 'history'
+                  ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                  : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
+              }`}
+            >
+              <Receipt className="w-4 h-4" />
+              <span>Riwayat Transaksi</span>
+            </button>
+            <button
+              type="button"
+              id="pos-subtab-shifts"
+              onClick={() => setPosSubTab('shifts')}
+              className={`px-4 min-h-[44px] py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                posSubTab === 'shifts'
+                  ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                  : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
+              }`}
+            >
+              <ClipboardList className="w-4 h-4" />
+              <span>Rekap Shift</span>
+            </button>
+          </div>
+        )}
 
         <div className="text-sm font-semibold text-[#6E5A4B] flex items-center gap-2">
           {activeShift ? (
@@ -1140,7 +1168,7 @@ export default function POSTerminalView({
         </div>
       </div>
 
-      {posSubTab === 'history' ? (
+      {isOwner && posSubTab === 'history' ? (
         <TransactionHistoryTab
           isOnline={isOnline}
           userRole={userRole}
@@ -1151,6 +1179,13 @@ export default function POSTerminalView({
           therapists={therapists}
           customers={customers}
           onVoidCashInActiveShift={handleVoidCashInActiveShift}
+        />
+      ) : isOwner && posSubTab === 'shifts' ? (
+        <ShiftRecapTab
+          isOnline={isOnline}
+          userRole={userRole}
+          activeShift={activeShift}
+          offlineQueue={offlineQueue}
         />
       ) : isShiftLoading ? (
         <div className="flex-1 flex items-center justify-center bg-[#F2E7D8]">
@@ -1430,20 +1465,62 @@ export default function POSTerminalView({
               <Banknote className="w-5 h-5 text-[#6F4E37]" />
               Tutup Shift Harian
             </h3>
-            <p className="text-base text-[#6E5A4B] font-normal mb-5 leading-relaxed">
+            <p className="text-base text-[#6E5A4B] font-normal mb-4 leading-relaxed">
               Masukkan jumlah uang tunai fisik riil di dalam laci kasir saat ini untuk mengakhiri sesi.
             </p>
 
-            <div className="space-y-2 text-left mb-6">
-              <label className="text-xs font-bold uppercase tracking-wider text-[#4A3323]">Saldo Fisik Kas Riil</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-bold text-[#6E5A4B]">Rp</span>
-                <input
-                  type="number"
-                  value={actualCashInput}
-                  onChange={(e) => setActualCashInput(e.target.value)}
-                  placeholder="0"
-                  className="w-full min-h-[48px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-3 pl-12 pr-4 text-base font-mono text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] transition-all"
+            {activeShift && (
+              <div className="bg-[#FAF5EE] border border-[#DFCEB8] rounded-2xl p-3.5 mb-4 flex justify-between items-center text-sm">
+                <span className="text-[#6E5A4B] font-semibold">Ekspektasi Laci Kas:</span>
+                <span className="font-mono font-bold text-[#141414] text-base">
+                  Rp {(Number(activeShift.expected_cash ?? activeShift.starting_cash) || 0).toLocaleString('id-ID')}
+                </span>
+              </div>
+            )}
+
+            <div className="space-y-3 text-left mb-6">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#4A3323]">Saldo Fisik Kas Riil</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-base font-bold text-[#6E5A4B]">Rp</span>
+                  <input
+                    type="number"
+                    value={actualCashInput}
+                    onChange={(e) => setActualCashInput(e.target.value)}
+                    placeholder="0"
+                    className="w-full min-h-[48px] bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl py-3 pl-12 pr-4 text-base font-mono text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] transition-all"
+                  />
+                </div>
+              </div>
+
+              {activeShift && actualCashInput.trim() !== '' && (() => {
+                const expected = Number(activeShift.expected_cash ?? activeShift.starting_cash) || 0;
+                const actual = parseFloat(actualCashInput) || 0;
+                const diff = actual - expected;
+                return (
+                  <div className="flex justify-between items-center px-3.5 py-2.5 rounded-xl bg-[#FAF5EE] border border-[#DFCEB8] text-sm font-bold font-mono">
+                    <span className="text-[#6E5A4B] font-sans">Selisih:</span>
+                    <span className={diff < 0 ? 'text-red-600' : 'text-emerald-700'}>
+                      {diff === 0
+                        ? 'Sesuai (Rp 0)'
+                        : diff > 0
+                          ? `Surplus +Rp ${diff.toLocaleString('id-ID')}`
+                          : `Defisit -Rp ${Math.abs(diff).toLocaleString('id-ID')}`}
+                    </span>
+                  </div>
+                );
+              })()}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-[#4A3323]">
+                  Catatan Tutup Shift (Opsional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={closingNotesInput}
+                  onChange={(e) => setClosingNotesInput(e.target.value)}
+                  placeholder="Contoh: Selisih karena uang receh / beli air galon..."
+                  className="w-full bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2.5 text-base text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] resize-none"
                 />
               </div>
             </div>

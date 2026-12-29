@@ -388,6 +388,7 @@ async function backgroundSyncFlush() {
           body: JSON.stringify({
             actual_cash: mut.payload.actual_cash,
             expected_cash: mut.payload.expected_cash,
+            closing_notes: mut.payload.closing_notes || null,
             status: 'Closed',
             end_time: mut.payload.end_time || new Date().toISOString()
           })

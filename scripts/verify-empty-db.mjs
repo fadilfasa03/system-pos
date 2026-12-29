@@ -320,6 +320,18 @@ try {
       SELECT * INTO v_adj FROM public.adjust_service_stock(v_retail_id, 5, 'restock', 'Ilegal', v_kasir_id);
       IF v_adj.success THEN RAISE EXCEPTION 'FAIL: Kasir was allowed to restock'; END IF;
 
+      -- Close shift with closing_notes and verify persistence
+      UPDATE public.cash_shifts
+      SET end_time = NOW(), actual_cash = 195000, expected_cash = 200000, closing_notes = 'Kurang Rp 5.000 beli galon', status = 'Closed'
+      WHERE id = v_shift_id;
+
+      IF NOT EXISTS (
+        SELECT 1 FROM public.cash_shifts
+        WHERE id = v_shift_id AND status = 'Closed' AND closing_notes = 'Kurang Rp 5.000 beli galon' AND (actual_cash - expected_cash) = -5000
+      ) THEN
+        RAISE EXCEPTION 'FAIL: Shift close with closing_notes failed';
+      END IF;
+
       RESET ROLE;
 
       IF EXISTS (SELECT 1 FROM public.users WHERE id = v_owner_id AND void_otp_hash IS NOT NULL) THEN

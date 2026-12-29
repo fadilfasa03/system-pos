@@ -1,30 +1,38 @@
-import { useState, useMemo } from 'react';
-import { 
-  TrendingUp, 
+import { useState, useMemo, useEffect } from 'react';
+import {
+  TrendingUp,
   TrendingDown,
-  Wallet, 
-  Receipt, 
-  MoreHorizontal, 
-  Info, 
+  Wallet,
+  Receipt,
+  Info,
   Activity,
   Award,
   CalendarDays,
-  Users,
   ShieldAlert,
   ShieldCheck,
-  Shield,
   Clock,
   Lock,
   Unlock,
-  AlertCircle,
   ChevronDown,
   ChevronUp,
   Database,
-  RefreshCw,
-  UserCheck,
-  CheckCircle2
+  CheckCircle2,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { safeAddToQueue, clearActiveShift } from '../utils/storageEngine';
+import {
+  buildPresetDateRange,
+  downloadDashboardCsv,
+  enumerateDateRange,
+  formatRupiah,
+  getJakartaTodayDateStr,
+  resolveDashboardDateBoundaries,
+  type DashboardDateBoundaries,
+  type DashboardDatePreset,
+  type DashboardDateRange,
+  type PaymentMethodBreakdown,
+} from '../utils/dashboardReport';
 
 interface DashboardViewProps {
   userRole: 'Owner/Manager' | 'Kasir/Front Desk' | 'Terapis';
@@ -34,6 +42,7 @@ interface DashboardViewProps {
   successTransactionsCount?: number;
   yesterdaySales?: number;
   yesterdayTransactionsCount?: number;
+  totalDiscount?: number;
   guestRatio?: number;
   topServices?: Array<{
     name: string;
@@ -50,6 +59,7 @@ interface DashboardViewProps {
   }>;
   averageTicketSize?: number;
   paymentMethodSplits?: { Cash: number; QRIS: number; BankTransfer: number };
+  paymentMethodBreakdown?: PaymentMethodBreakdown;
   membershipTierCounts?: { Platinum: number; Gold: number; Silver: number };
   shiftSummary?: {
     id?: string;
@@ -77,28 +87,36 @@ interface DashboardViewProps {
     offlineDeltaSeries: Array<{ date: string; total: number }>;
     conflictResolutionLog: Array<{ type: string; message: string; timestamp: string }>;
   };
+  dateRange?: DashboardDateRange;
+  onDateRangeChange?: (next: DashboardDateRange) => void;
+  dateBoundaries?: DashboardDateBoundaries;
+  isLoadingDashboard?: boolean;
 }
 
-function getISOWeekString(dateStr: string): string {
+const DEFAULT_PAYMENT_BREAKDOWN: PaymentMethodBreakdown = {
+  Cash: { amount: 0, count: 0, percentage: 0 },
+  QRIS: { amount: 0, count: 0, percentage: 0 },
+  BankTransfer: { amount: 0, count: 0, percentage: 0 },
+  totalAmount: 0,
+  totalCount: 0,
+};
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function formatCompactRupiah(val: number): string {
+  if (val >= 1000000) return `Rp ${(val / 1000000).toFixed(1).replace('.0', '')} jt`;
+  if (val >= 1000) return `Rp ${(val / 1000).toFixed(0)}K`;
+  return `Rp ${Math.round(val)}`;
+}
+
+function formatShortDayAxis(dateStr: string): string {
   const parts = dateStr.split('-');
-  const year = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10) - 1;
-  const day = parseInt(parts[2], 10);
-  
-  const target = new Date(year, month, day);
-  const dayNum = (target.getDay() + 6) % 7;
-  target.setDate(target.getDate() - dayNum + 3);
-  const firstThursday = target.getTime();
-  target.setMonth(0, 1);
-  if (target.getDay() !== 4) {
-    target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
-  }
-  const weekNum = 1 + Math.ceil((firstThursday - target.getTime()) / 604800000);
-  const weekYear = new Date(firstThursday).getFullYear();
-  return `${weekYear}-W${weekNum.toString().padStart(2, '0')}`;
+  if (parts.length !== 3) return dateStr;
+  const moIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+  return `${parseInt(parts[2], 10)} ${SHORT_MONTHS[moIdx]}`;
 }
 
-export default function DashboardView({ 
+export default function DashboardView({
   userRole,
   syncStatus = 'HEALTHY',
   queueCount = 0,
@@ -106,47 +124,60 @@ export default function DashboardView({
   successTransactionsCount = 0,
   yesterdaySales = 0,
   yesterdayTransactionsCount = 0,
+  totalDiscount = 0,
   guestRatio = 0,
   topServices = [],
   activityData = [],
   averageTicketSize = 0,
-  paymentMethodSplits = { Cash: 0, QRIS: 0, BankTransfer: 0 },
-  membershipTierCounts = { Platinum: 0, Gold: 0, Silver: 0 },
+  paymentMethodBreakdown = DEFAULT_PAYMENT_BREAKDOWN,
   shiftSummary = {
     id: undefined,
     operatorName: '',
     shiftStatus: 'Closed',
     startingCash: 0,
     expectedCash: 0,
-    shiftDuration: '00:00'
+    shiftDuration: '00:00',
   },
   bookingStats = {
     total: 0,
     done: 0,
     inProgress: 0,
-    scheduled: 0
+    scheduled: 0,
   },
   systemDiagnostics = null,
   safeModeViewModel = {
     isSafeModeActive: false,
-    degradedBannerMessage: ''
+    degradedBannerMessage: '',
   },
   isOnline = true,
   hybridRevenue = {
     finalRevenueSeries: [],
     serverRevenueSeries: [],
     offlineDeltaSeries: [],
-    conflictResolutionLog: []
-  }
+    conflictResolutionLog: [],
+  },
+  dateRange,
+  onDateRangeChange,
+  dateBoundaries,
+  isLoadingDashboard = false,
 }: DashboardViewProps) {
-  const {
-    finalRevenueSeries = [],
-    serverRevenueSeries = [],
-    offlineDeltaSeries = [],
-    conflictResolutionLog = []
-  } = hybridRevenue;
+  const isOwner = userRole === 'Owner/Manager';
+  const todayStr = useMemo(() => getJakartaTodayDateStr(), []);
 
-  // Dynamic Growth Calculations
+  const [fallbackDateRange, setFallbackDateRange] = useState<DashboardDateRange>(() =>
+    buildPresetDateRange('today', todayStr)
+  );
+  const activeDateRange = dateRange || fallbackDateRange;
+  const setActiveDateRange = onDateRangeChange || setFallbackDateRange;
+
+  const boundaries = useMemo(
+    () => dateBoundaries || resolveDashboardDateBoundaries(activeDateRange, todayStr),
+    [dateBoundaries, activeDateRange, todayStr]
+  );
+
+  const { finalRevenueSeries = [] } = hybridRevenue;
+
+  // Dynamic Growth Calculations (selected period vs previous equivalent period)
   const revenueGrowthPercentage = useMemo(() => {
     if (yesterdaySales === 0) {
       return totalSalesToday > 0 ? 100.0 : 0.0;
@@ -158,164 +189,108 @@ export default function DashboardView({
     return successTransactionsCount - yesterdayTransactionsCount;
   }, [successTransactionsCount, yesterdayTransactionsCount]);
 
-
   const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
   const [selectedChartPointIdx, setSelectedChartPointIdx] = useState<number | null>(null);
   const [isCloseShiftModalOpen, setIsCloseShiftModalOpen] = useState(false);
   const [actualCashInput, setActualCashInput] = useState('');
+  const [closingNotesInput, setClosingNotesInput] = useState('');
   const [confirmChecked, setConfirmChecked] = useState(false);
   const [isSystemDiagnosticsOpen, setIsSystemDiagnosticsOpen] = useState(false);
-  const [timeScale, setTimeScale] = useState<'keseluruhan' | 'harian' | 'mingguan' | 'bulanan' | 'tahunan'>('keseluruhan');
+  const [timeScale, setTimeScale] = useState<'periode' | 'bulanan' | 'tahunan'>('periode');
 
-  // 1. Generate scale dataset dynamically based on selected timeScale using actual transaction data
-  const activeScaleData = useMemo(() => {
-    if (timeScale === 'harian') {
-      // Daily: Use hourly activityData representing time of day
-      return activityData.map(item => ({
+  // Clear chart selection whenever global date filter changes
+  useEffect(() => {
+    setSelectedChartPointIdx(null);
+  }, [boundaries.startDate, boundaries.endDate]);
+
+  // Period-aligned revenue series (used both by the chart when timeScale==='periode' and by Excel/PDF export)
+  const periodRevenueSeries = useMemo(() => {
+    if (boundaries.isSingleDay) {
+      return activityData.map((item) => ({
         label: item.label,
         value: item.value,
-        raw: item.value >= 1000000 
-          ? `Rp ${(item.value / 1000000).toFixed(1).replace('.0', '')} jt`
-          : item.value >= 1000 
-            ? `Rp ${(item.value / 1000).toFixed(0)}K` 
-            : `Rp ${item.value}`
+        raw: formatCompactRupiah(item.value),
       }));
     }
 
-    if (timeScale === 'mingguan') {
-      // Weekly: Group the current week's dates (Monday to Sunday) in Asia/Jakarta timezone
-      const weekDates = (() => {
-        const formatter = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' });
-        const parts = formatter.formatToParts(new Date());
-        const m = parts.find(p => p.type === 'month')!.value;
-        const d = parts.find(p => p.type === 'day')!.value;
-        const y = parts.find(p => p.type === 'year')!.value;
-        
-        const today = new Date(`${y}-${m}-${d}T00:00:00`);
-        const day = today.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
-        const diff = today.getDate() - day + (day === 0 ? -6 : 1);
-        const monday = new Date(today);
-        monday.setDate(diff);
-        
-        const dates: string[] = [];
-        for (let i = 0; i < 7; i++) {
-          const current = new Date(monday);
-          current.setDate(monday.getDate() + i);
-          const yr = current.getFullYear();
-          const mo = (current.getMonth() + 1).toString().padStart(2, '0');
-          const da = current.getDate().toString().padStart(2, '0');
-          dates.push(`${yr}-${mo}-${da}`);
-        }
-        return dates;
-      })();
+    const revenueMap: Record<string, number> = {};
+    finalRevenueSeries.forEach((item) => {
+      revenueMap[item.date] = item.total;
+    });
 
-      const revenueMap: Record<string, number> = {};
-      finalRevenueSeries.forEach(item => {
-        revenueMap[item.date] = item.total;
-      });
+    const dates = enumerateDateRange(boundaries.startDate, boundaries.endDate);
+    return dates.map((dateStr) => {
+      const total = revenueMap[dateStr] || 0;
+      return {
+        label: formatShortDayAxis(dateStr),
+        value: total,
+        raw: formatCompactRupiah(total),
+      };
+    });
+  }, [boundaries.isSingleDay, boundaries.startDate, boundaries.endDate, activityData, finalRevenueSeries]);
 
-      const DAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-      return weekDates.map((dateStr, idx) => {
-        const total = revenueMap[dateStr] || 0;
-        return {
-          label: DAY_LABELS[idx],
-          value: total,
-          raw: total >= 1000000 
-            ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
-            : total >= 1000 
-              ? `Rp ${(total / 1000).toFixed(0)}K` 
-              : `Rp ${total}`
-        };
-      });
+  // Chart dataset based on active mode ('periode' follows global filter; 'bulanan' & 'tahunan' show macro trend)
+  const activeScaleData = useMemo(() => {
+    if (timeScale === 'periode') {
+      return periodRevenueSeries;
     }
 
     if (timeScale === 'bulanan') {
-      // Monthly: YYYY-MM
       const monthMap: Record<string, number> = {};
-      finalRevenueSeries.forEach(item => {
-        const monthStr = item.date.slice(0, 7); // YYYY-MM
+      finalRevenueSeries.forEach((item) => {
+        const monthStr = item.date.slice(0, 7);
         monthMap[monthStr] = (monthMap[monthStr] || 0) + item.total;
       });
 
       const sortedMonths = Object.entries(monthMap).sort((a, b) => a[0].localeCompare(b[0]));
       const last6Months = sortedMonths.slice(-6);
 
-      const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
       return last6Months.map(([month, total]) => {
         const [yr, mo] = month.split('-');
-        const monthLabel = `${MONTH_LABELS[parseInt(mo, 10) - 1]} '${yr.slice(2)}`;
+        const monthLabel = `${SHORT_MONTHS[parseInt(mo, 10) - 1]} '${yr.slice(2)}`;
         return {
           label: monthLabel,
           value: total,
-          raw: total >= 1000000 
-            ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
-            : total >= 1000 
-              ? `Rp ${(total / 1000).toFixed(0)}K` 
-              : `Rp ${total}`
+          raw: formatCompactRupiah(total),
         };
       });
     }
 
-    if (timeScale === 'tahunan') {
-      // Yearly: YYYY
-      const yearMap: Record<string, number> = {};
-      finalRevenueSeries.forEach(item => {
-        const yearStr = item.date.slice(0, 4); // YYYY
-        yearMap[yearStr] = (yearMap[yearStr] || 0) + item.total;
-      });
-
-      const sortedYears = Object.entries(yearMap).sort((a, b) => a[0].localeCompare(b[0]));
-
-      return sortedYears.map(([yr, total]) => ({
-        label: yr,
-        value: total,
-        raw: total >= 1000000 
-          ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
-          : total >= 1000 
-            ? `Rp ${(total / 1000).toFixed(0)}K` 
-            : `Rp ${total}`
-      }));
-    }
-
-    // timeScale === 'keseluruhan' (default)
+    // timeScale === 'tahunan'
     const yearMap: Record<string, number> = {};
-    finalRevenueSeries.forEach(item => {
+    finalRevenueSeries.forEach((item) => {
       const yearStr = item.date.slice(0, 4);
       yearMap[yearStr] = (yearMap[yearStr] || 0) + item.total;
     });
 
     const currentYear = new Date().getFullYear();
     const years = [
-      (currentYear - 3).toString(),
-      (currentYear - 2).toString(),
-      (currentYear - 1).toString(),
-      currentYear.toString()
+      String(currentYear - 3),
+      String(currentYear - 2),
+      String(currentYear - 1),
+      String(currentYear),
     ];
 
-    return years.map(yr => {
+    return years.map((yr) => {
       const total = yearMap[yr] || 0;
       return {
         label: yr,
         value: total,
-        raw: total >= 1000000 
-          ? `Rp ${(total / 1000000).toFixed(1).replace('.0', '')} jt`
-          : total >= 1000 
-            ? `Rp ${(total / 1000).toFixed(0)}K` 
-            : `Rp ${total}`
+        raw: formatCompactRupiah(total),
       };
     });
-  }, [timeScale, finalRevenueSeries, activityData]);
+  }, [timeScale, periodRevenueSeries, finalRevenueSeries]);
 
-  // 2. Check if there is data
   const hasRevenueData = useMemo(() => {
-    return Array.isArray(activeScaleData) && activeScaleData.some(d => d.value > 0);
+    return Array.isArray(activeScaleData) && activeScaleData.some((d) => d.value > 0);
   }, [activeScaleData]);
 
-  // 3. Calculate coordinates for line chart
   const lineChartPoints = useMemo(() => {
-    if (!hasRevenueData || !activeScaleData || activeScaleData.length === 0) return { path: '', area: '', points: [] };
-    
-    const maxVal = Math.max(...activeScaleData.map(d => d.value), 1);
+    if (!hasRevenueData || !activeScaleData || activeScaleData.length === 0) {
+      return { path: '', area: '', points: [] };
+    }
+
+    const maxVal = Math.max(...activeScaleData.map((d) => d.value), 1);
     const svgWidth = 500;
     const svgHeight = 130;
     const paddingLeft = 50;
@@ -333,26 +308,22 @@ export default function DashboardView({
       return { x, y, raw: bar.raw, label: bar.label, value: bar.value };
     });
 
-    // Generate SVG path d string
     const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-    
-    // Generate SVG area path string
     const areaD = `${pathD} L ${points[len - 1].x.toFixed(1)} ${(paddingTop + chartHeight).toFixed(1)} L ${points[0].x.toFixed(1)} ${(paddingTop + chartHeight).toFixed(1)} Z`;
 
     return { path: pathD, area: areaD, points };
   }, [activeScaleData, hasRevenueData]);
 
-  // 4. Trend Direction calculation
   const revenueTrend = useMemo(() => {
     if (!hasRevenueData || !activeScaleData || activeScaleData.length < 2) return 'Stable';
-    const values = activeScaleData.map(d => d.value);
+    const values = activeScaleData.map((d) => d.value);
     const half = Math.floor(values.length / 2);
     const firstHalf = values.slice(0, half);
     const secondHalf = values.slice(half);
-    
+
     const avgFirst = firstHalf.reduce((a, b) => a + b, 0) / firstHalf.length;
     const avgSecond = secondHalf.reduce((a, b) => a + b, 0) / secondHalf.length;
-    
+
     if (avgSecond > avgFirst * 1.05) return 'Up';
     if (avgSecond < avgFirst * 0.95) return 'Down';
     return 'Stable';
@@ -360,14 +331,8 @@ export default function DashboardView({
 
   const maxRevenueValue = useMemo(() => {
     if (!activeScaleData || activeScaleData.length === 0) return 0;
-    return Math.max(...activeScaleData.map(d => d.value), 0);
+    return Math.max(...activeScaleData.map((d) => d.value), 0);
   }, [activeScaleData]);
-
-  const formatYLabel = (val: number) => {
-    if (val >= 1000000) return `Rp ${(val / 1000000).toFixed(1).replace('.0', '')} jt`;
-    if (val >= 1000) return `Rp ${(val / 1000).toFixed(0)}K`;
-    return `Rp ${val}`;
-  };
 
   const trendBadge = useMemo(() => {
     if (revenueTrend === 'Up') {
@@ -391,37 +356,83 @@ export default function DashboardView({
     );
   }, [revenueTrend]);
 
-  // SVG Chart Dimensions & Computations
+  // SVG Donut Dimensions
   const size = 160;
   const strokeWidth = 16;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-
-  // Compute offset for donut slices
   let accumulatedPercentage = 0;
 
-  // Variance calculation for shift closure
+  // Variance calculation for active shift closure modal
   const calculatedVariance = useMemo(() => {
     const actual = parseFloat(actualCashInput) || 0;
     const expected = shiftSummary?.expectedCash || 0;
     return actual - expected;
   }, [actualCashInput, shiftSummary]);
 
+  const handlePresetClick = (preset: DashboardDatePreset) => {
+    if (preset === 'custom') {
+      setActiveDateRange({
+        preset: 'custom',
+        startDate: activeDateRange.startDate || todayStr,
+        endDate: activeDateRange.endDate || todayStr,
+      });
+    } else {
+      setActiveDateRange(buildPresetDateRange(preset, todayStr));
+    }
+    setTimeScale('periode');
+  };
+
+  const handleCustomDateChange = (field: 'startDate' | 'endDate', value: string) => {
+    if (!value) return;
+    const nextStart = field === 'startDate' ? value : activeDateRange.startDate;
+    const nextEnd = field === 'endDate' ? value : activeDateRange.endDate;
+    setActiveDateRange({
+      preset: 'custom',
+      startDate: nextStart <= nextEnd ? nextStart : nextEnd,
+      endDate: nextStart <= nextEnd ? nextEnd : nextStart,
+    });
+    setTimeScale('periode');
+  };
+
+  const handleExportCsv = () => {
+    downloadDashboardCsv({
+      dateRange: boundaries,
+      kpis: {
+        totalRevenue: totalSalesToday,
+        previousRevenue: yesterdaySales,
+        revenueGrowthPercent: revenueGrowthPercentage,
+        totalTransactions: successTransactionsCount,
+        previousTransactions: yesterdayTransactionsCount,
+        averageTicketSize,
+        totalDiscount,
+        guestRatioPercent: Math.round(guestRatio * 100),
+      },
+      paymentBreakdown: paymentMethodBreakdown,
+      topServices: topServices.map((s) => ({
+        name: s.name,
+        count: s.count,
+        percentage: s.percentage,
+      })),
+    });
+  };
+
   const handleConfirmCloseShift = async () => {
     if (!shiftSummary?.id) return;
     const actualCash = parseFloat(actualCashInput);
     if (isNaN(actualCash)) return;
 
+    const trimmedNotes = closingNotesInput.trim() || null;
     const payload = {
       id: shiftSummary.id,
       end_time: new Date().toISOString(),
       actual_cash: actualCash,
       expected_cash: shiftSummary.expectedCash,
-      status: 'Closed'
+      closing_notes: trimmedNotes,
+      status: 'Closed',
     };
 
     try {
-      // 1. Update directly in Supabase when online; fallback to offline queue if offline/failed
       if (isOnline) {
         try {
           const { supabase } = await import('../lib/supabaseClient');
@@ -431,7 +442,8 @@ export default function DashboardView({
               end_time: payload.end_time,
               actual_cash: payload.actual_cash,
               expected_cash: payload.expected_cash,
-              status: 'Closed'
+              closing_notes: payload.closing_notes,
+              status: 'Closed',
             })
             .eq('id', payload.id);
 
@@ -443,16 +455,13 @@ export default function DashboardView({
       } else {
         await safeAddToQueue({ type: 'CLOSE_CASH_SHIFT', payload });
       }
-      
-      // 2. Clear local active shift cache
-      await clearActiveShift();
 
-      // 3. Close modal and clean up inputs
+      await clearActiveShift();
       setIsCloseShiftModalOpen(false);
       setActualCashInput('');
+      setClosingNotesInput('');
       setConfirmChecked(false);
 
-      // 4. Dispatch shift update signals for hooks revalidation
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('shift-updated'));
         window.dispatchEvent(new CustomEvent('pos-queue-updated'));
@@ -466,36 +475,11 @@ export default function DashboardView({
     }
   };
 
-  // Sync status configuration mapping
-  const syncStatusConfig = {
-    HEALTHY: {
-      bg: 'bg-emerald-50 border-emerald-200 border-l-emerald-600 text-emerald-900',
-      icon: <ShieldCheck className="w-5 h-5 text-emerald-600" />,
-      title: 'Sistem Sinkronisasi Sehat',
-      desc: 'Semua transaksi offline berhasil terunggah. Cloud database terintegrasi sempurna.'
-    },
-    WARNING: {
-      bg: 'bg-amber-50 border-amber-200 border-l-amber-600 text-amber-900',
-      icon: <Shield className="w-5 h-5 text-amber-600 animate-pulse" />,
-      title: 'Menunggu Sinkronisasi',
-      desc: `Sistem sedang offline atau terdapat ${queueCount} transaksi antrean lokal menunggu konektivitas pulih.`
-    },
-    CRITICAL: {
-      bg: 'bg-red-50 border-red-200 border-l-red-600 text-red-900',
-      icon: <ShieldAlert className="w-5 h-5 text-red-600 animate-bounce" />,
-      title: 'Butuh Tindakan SRE',
-      desc: 'Terdapat transaksi gagal (Quarantined / DLQ) yang membutuhkan perhatian Administrator sistem.'
-    }
-  }[syncStatus] || {
-    bg: 'bg-[#FCF9F4] border-[#DFCEB8] border-l-[#6F4E37] text-[#141414]',
-    icon: <Info className="w-5 h-5 text-[#6F4E37] font-semibold" />,
-    title: 'Status Sinkronisasi',
-    desc: 'Memuat status sinkronisasi sistem...'
-  };
+  const xAxisStep = lineChartPoints.points.length > 16 ? Math.ceil(lineChartPoints.points.length / 8) : lineChartPoints.points.length > 8 ? 2 : 1;
 
   return (
     <div className="space-y-6 font-sans bg-[#F2E7D8]" id="dashboard-view">
-      
+
       {/* ── Page Header ── */}
       <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
@@ -509,7 +493,73 @@ export default function DashboardView({
           </span>
         </div>
       </div>
-      
+
+      {/* ── Global Date Filter & Export Bar (Owner Only) ── */}
+      {isOwner && (
+        <section
+          aria-label="Filter tanggal global dan ekspor laporan"
+          className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-xl px-2 py-1.5 shadow-premium-sm flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                { key: 'today', label: 'Hari Ini' },
+                { key: '7d', label: '7 Hari' },
+                { key: 'month', label: 'Bulan Ini' },
+                { key: 'custom', label: 'Kustom' },
+              ] as Array<{ key: DashboardDatePreset; label: string }>
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => handlePresetClick(item.key)}
+                className={`h-9 px-2.5 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                  activeDateRange.preset === item.key
+                    ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                    : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#EFE3D3]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+
+            {activeDateRange.preset === 'custom' && (
+              <div className="flex flex-wrap items-center gap-1.5 ml-1">
+                <input
+                  type="date"
+                  aria-label="Tanggal mulai periode"
+                  value={activeDateRange.startDate}
+                  max={todayStr}
+                  onChange={(e) => handleCustomDateChange('startDate', e.target.value)}
+                  className="h-9 bg-[#FAF5EE] border border-[#DFCEB8] rounded-lg px-2 text-base font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37]"
+                />
+                <span className="text-xs font-bold text-[#6E5A4B]">–</span>
+                <input
+                  type="date"
+                  aria-label="Tanggal akhir periode"
+                  value={activeDateRange.endDate}
+                  max={todayStr}
+                  onChange={(e) => handleCustomDateChange('endDate', e.target.value)}
+                  className="h-9 bg-[#FAF5EE] border border-[#DFCEB8] rounded-lg px-2 text-base font-semibold text-[#141414] focus:outline-none focus:border-[#6F4E37]"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {isLoadingDashboard && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#6F4E37]" />}
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="h-9 px-3 rounded-lg bg-[#6F4E37] hover:bg-[#583C29] text-[#FCF9F4] text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 flex-shrink-0" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* ── Safe Mode Banner ── */}
       {safeModeViewModel.isSafeModeActive && (
         <div className="bg-red-700 text-white font-semibold text-sm px-5 py-4 rounded-2xl flex items-center gap-3 shadow-[0_4px_16px_rgba(220,38,38,0.30)] select-none animate-pulse">
@@ -523,11 +573,13 @@ export default function DashboardView({
 
       {/* ────────────────── 1. KPI ROW (2 cols portrait, 3 cols landscape, 5 cols wide desktop) ────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 @[820px]:grid-cols-3 @[1100px]:grid-cols-5 gap-4">
-        
-        {/* KPI 1: Daily Revenue */}
+
+        {/* KPI 1: Revenue */}
         <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#6E5A4B] uppercase tracking-wider">Pendapatan Hari Ini</span>
+            <span className="text-xs font-bold text-[#6E5A4B] uppercase tracking-wider">
+              {activeDateRange.preset === 'today' ? 'Pendapatan Hari Ini' : 'Pendapatan Periode'}
+            </span>
             <div className="w-8 h-8 rounded-lg bg-[#F5EDE2] border border-[#DFCEB8] flex items-center justify-center flex-shrink-0">
               <TrendingUp className="w-4 h-4 text-[#6F4E37]" />
             </div>
@@ -537,15 +589,15 @@ export default function DashboardView({
           </div>
           {revenueGrowthPercentage > 0 ? (
             <span className="text-sm font-semibold text-emerald-700 flex items-center gap-1">
-              <TrendingUp className="w-4 h-4 text-emerald-600 flex-shrink-0" /> +{revenueGrowthPercentage.toFixed(1)}% dari kemarin
+              <TrendingUp className="w-4 h-4 text-emerald-600 flex-shrink-0" /> +{revenueGrowthPercentage.toFixed(1)}% {boundaries.comparisonLabel}
             </span>
           ) : revenueGrowthPercentage < 0 ? (
             <span className="text-sm font-semibold text-red-600 flex items-center gap-1">
-              <TrendingDown className="w-4 h-4 text-red-600 flex-shrink-0" /> {revenueGrowthPercentage.toFixed(1)}% dari kemarin
+              <TrendingDown className="w-4 h-4 text-red-600 flex-shrink-0" /> {revenueGrowthPercentage.toFixed(1)}% {boundaries.comparisonLabel}
             </span>
           ) : (
             <span className="text-sm font-semibold text-[#7A6758] flex items-center gap-1">
-              <Activity className="w-4 h-4 text-[#7A6758] flex-shrink-0" /> +0% dari kemarin
+              <Activity className="w-4 h-4 text-[#7A6758] flex-shrink-0" /> +0% {boundaries.comparisonLabel}
             </span>
           )}
         </div>
@@ -563,15 +615,15 @@ export default function DashboardView({
           </div>
           {transactionGrowthDiff > 0 ? (
             <span className="text-sm font-semibold text-emerald-700 flex items-center gap-1">
-              <TrendingUp className="w-4 h-4 text-emerald-600 flex-shrink-0" /> +{transactionGrowthDiff} kemarin
+              <TrendingUp className="w-4 h-4 text-emerald-600 flex-shrink-0" /> +{transactionGrowthDiff} {boundaries.comparisonLabel}
             </span>
           ) : transactionGrowthDiff < 0 ? (
             <span className="text-sm font-semibold text-red-600 flex items-center gap-1">
-              <TrendingDown className="w-4 h-4 text-red-600 flex-shrink-0" /> {transactionGrowthDiff} kemarin
+              <TrendingDown className="w-4 h-4 text-red-600 flex-shrink-0" /> {transactionGrowthDiff} {boundaries.comparisonLabel}
             </span>
           ) : (
             <span className="text-sm font-semibold text-[#7A6758] flex items-center gap-1">
-              <Activity className="w-4 h-4 text-[#7A6758] flex-shrink-0" /> +0 kemarin
+              <Activity className="w-4 h-4 text-[#7A6758] flex-shrink-0" /> +0 {boundaries.comparisonLabel}
             </span>
           )}
         </div>
@@ -588,11 +640,11 @@ export default function DashboardView({
             Rp {averageTicketSize.toLocaleString('id-ID')}
           </div>
           <span className="text-sm font-semibold text-[#7A6758]">
-            Per sesi checkout
+            {totalDiscount > 0 ? `Diskon: Rp ${totalDiscount.toLocaleString('id-ID')}` : 'Per sesi checkout'}
           </span>
         </div>
 
-        {/* KPI 4: Queue Health */}
+        {/* KPI 4: Queue Health (Live) */}
         <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#6E5A4B] uppercase tracking-wider">Antrean Mutasi</span>
@@ -612,7 +664,7 @@ export default function DashboardView({
           </span>
         </div>
 
-        {/* KPI 5: Active Shift */}
+        {/* KPI 5: Active Shift (Live) */}
         <div className="bg-[#FCF9F4] rounded-2xl p-5 border border-[#DFCEB8] shadow-premium-sm flex flex-col gap-3 hover:border-[#6F4E37] hover:shadow-premium-md transition-all duration-200 sm:col-span-2 @[820px]:col-span-2 @[1100px]:col-span-1">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#6E5A4B] uppercase tracking-wider">Shift Aktif</span>
@@ -631,290 +683,305 @@ export default function DashboardView({
       </div>
 
       {/* ────────────────── 2. REVENUE & PERFORMANCE ANALYTICS ────────────────── */}
-      {userRole === 'Owner/Manager' ? (
+      {isOwner ? (
         <div className="grid grid-cols-1 @[820px]:grid-cols-3 gap-6">
-          
-          {/* Revenue Trend Line Chart */}
-          <div className="@[820px]:col-span-2 bg-[#FCF9F4] rounded-2xl p-5 sm:p-6 border border-[#DFCEB8] shadow-premium-sm flex flex-col justify-between min-h-[350px]">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-[#DFCEB8] pb-3.5">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="w-5 h-5 text-[#6F4E37] flex-shrink-0" />
-                <h3 className="text-base font-bold text-[#141414]">
-                  {timeScale === 'keseluruhan' ? 'Grafik Pendapatan' :
-                   timeScale === 'harian' ? 'Grafik Pendapatan Hari Ini' :
-                   timeScale === 'mingguan' ? 'Grafik Pendapatan Minggu Ini' :
-                   timeScale === 'bulanan' ? 'Grafik Pendapatan Bulanan' :
-                   'Grafik Pendapatan Tahunan'}
-                </h3>
-              </div>
-              
-              <div className="flex items-center gap-2 flex-wrap">
-                {trendBadge}
-                <div className="flex flex-wrap bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8] gap-1">
-                  {(['keseluruhan', 'harian', 'mingguan', 'bulanan', 'tahunan'] as const).map((scale) => (
-                    <button
-                      type="button"
-                      key={scale}
-                      onClick={() => {
-                        setTimeScale(scale);
-                        setSelectedChartPointIdx(null);
-                      }}
-                      className={`text-xs font-bold px-3 min-h-[40px] py-1.5 rounded-lg transition-all uppercase tracking-wider cursor-pointer ${
-                        timeScale === scale
-                          ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
-                          : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
-                      }`}
-                    >
-                      {scale === 'keseluruhan' ? 'Semua' : scale === 'harian' ? 'Hari' : scale === 'mingguan' ? 'Minggu' : scale === 'bulanan' ? 'Bulan' : 'Tahun'}
-                    </button>
-                  ))}
+
+            {/* Revenue Trend Line Chart */}
+            <div className="@[820px]:col-span-2 bg-[#FCF9F4] rounded-2xl p-5 sm:p-6 border border-[#DFCEB8] shadow-premium-sm flex flex-col justify-between min-h-[350px]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 border-b border-[#DFCEB8] pb-3.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CalendarDays className="w-5 h-5 text-[#6F4E37] flex-shrink-0" />
+                  <h3 className="text-base font-bold text-[#141414] truncate">
+                    {timeScale === 'periode'
+                      ? `Grafik Pendapatan · ${boundaries.label}`
+                      : timeScale === 'bulanan'
+                        ? 'Tren Pendapatan Bulanan (6 Bln)'
+                        : 'Tren Pendapatan Tahunan'}
+                  </h3>
                 </div>
-              </div>
-            </div>
 
-            {hasRevenueData && selectedChartPointIdx !== null && lineChartPoints.points[selectedChartPointIdx] && (
-              <div className="mb-3 px-3.5 py-2 rounded-xl bg-[#FAF5EE] border border-[#DFCEB8] flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold text-[#6E5A4B]">
-                  Titik Terpilih ({lineChartPoints.points[selectedChartPointIdx].label}):
-                </span>
-                <span className="font-extrabold font-mono text-[#6F4E37]">
-                  {lineChartPoints.points[selectedChartPointIdx].raw}
-                </span>
-              </div>
-            )}
-
-            <div className="flex-1 w-full h-48 pt-2 flex flex-col justify-between relative">
-              {hasRevenueData ? (
-                <div className="w-full h-full">
-                  <svg viewBox="0 0 500 130" className="w-full h-full overflow-visible">
-                    <defs>
-                      <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#6F4E37" stopOpacity="0.28" />
-                        <stop offset="100%" stopColor="#6F4E37" stopOpacity="0.0" />
-                      </linearGradient>
-                    </defs>
-
-                    {/* Gridlines */}
-                    {[0, 0.5, 1].map((ratio, idx) => {
-                      const y = 15 + ratio * 95;
-                      return (
-                        <g key={idx}>
-                          <line 
-                            x1="50" 
-                            y1={y} 
-                            x2="485" 
-                            y2={y} 
-                            stroke="#DFCEB8" 
-                            strokeWidth="1" 
-                            strokeDasharray="4,4" 
-                            opacity="1"
-                          />
-                          <text 
-                            x="45" 
-                            y={y + 3} 
-                            textAnchor="end" 
-                            fill="#6E5A4B" 
-                            className="text-[9px] font-mono font-bold opacity-85"
-                          >
-                            {formatYLabel(maxRevenueValue * (1 - ratio))}
-                          </text>
-                        </g>
-                      );
-                    })}
-
-                    {/* Shaded Area under path */}
-                    <path d={lineChartPoints.area} fill="url(#revenueAreaGrad)" />
-
-                    {/* Smooth trendline */}
-                    <path 
-                      d={lineChartPoints.path} 
-                      fill="none" 
-                      stroke="#6F4E37" 
-                      strokeWidth="2.5" 
-                      strokeLinecap="round" 
-                      strokeLinejoin="round" 
-                    />
-
-                    {/* Vertex point circles — tap-friendly (large invisible hit target + click/hover tooltip) */}
-                    {lineChartPoints.points.map((p, idx) => {
-                      const isSelected = selectedChartPointIdx === idx;
-                      return (
-                        <g
-                          key={idx}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`${p.label}: ${p.raw}`}
-                          onClick={() => setSelectedChartPointIdx((prev) => (prev === idx ? null : idx))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setSelectedChartPointIdx((prev) => (prev === idx ? null : idx));
-                            }
-                          }}
-                          className="group/dot cursor-pointer"
-                        >
-                          <circle cx={p.x} cy={p.y} r="14" fill="transparent" />
-                          <circle 
-                            cx={p.x} 
-                            cy={p.y} 
-                            r={isSelected ? '5' : '3.5'} 
-                            fill={isSelected ? '#6F4E37' : '#FCF9F4'} 
-                            stroke="#6F4E37" 
-                            strokeWidth="2"
-                            className="transition-all duration-150 group-hover/dot:fill-[#6F4E37]"
-                          />
-                          
-                          <foreignObject 
-                            x={Math.min(Math.max(p.x - 45, 5), 405)} 
-                            y={Math.max(p.y - 34, 0)} 
-                            width="90" 
-                            height="30" 
-                            className={`pointer-events-none transition-opacity duration-150 z-50 overflow-visible ${
-                              isSelected ? 'opacity-100' : 'opacity-0 group-hover/dot:opacity-100'
-                            }`}
-                          >
-                            <div className="bg-[#141414] text-[#E8D8C3] text-[10px] px-1.5 py-1 rounded-lg shadow-md text-center leading-none font-bold border border-[#6F4E37]/40">
-                              <span className="block opacity-85">{p.label}</span>
-                              <span className="block mt-0.5 text-white">{p.raw}</span>
-                            </div>
-                          </foreignObject>
-                        </g>
-                      );
-                    })}
-
-                    {/* X Axis Labels */}
-                    {lineChartPoints.points.filter((_, idx) => lineChartPoints.points.length <= 8 || idx % 2 === 0).map((p, idx) => (
-                      <text 
-                        key={idx} 
-                        x={p.x} 
-                        y="125" 
-                        textAnchor="middle" 
-                        fill="#6E5A4B" 
-                        className="text-[9px] font-bold opacity-85"
+                <div className="flex items-center gap-2 flex-wrap">
+                  {trendBadge}
+                  <div className="flex flex-wrap bg-[#EFE3D3] p-1 rounded-xl border border-[#DFCEB8] gap-1">
+                    {(
+                      [
+                        { key: 'periode', label: 'Sesuai Filter' },
+                        { key: 'bulanan', label: 'Bulanan' },
+                        { key: 'tahunan', label: 'Tahunan' },
+                      ] as const
+                    ).map((scale) => (
+                      <button
+                        type="button"
+                        key={scale.key}
+                        onClick={() => {
+                          setTimeScale(scale.key);
+                          setSelectedChartPointIdx(null);
+                        }}
+                        className={`text-xs font-bold px-3 min-h-[40px] py-1.5 rounded-lg transition-all uppercase tracking-wider cursor-pointer ${
+                          timeScale === scale.key
+                            ? 'bg-[#6F4E37] text-[#FCF9F4] shadow-sm'
+                            : 'text-[#6E5A4B] hover:text-[#141414] hover:bg-[#FCF9F4]'
+                        }`}
                       >
-                        {p.label}
-                      </text>
+                        {scale.label}
+                      </button>
                     ))}
-                  </svg>
+                  </div>
                 </div>
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center text-[#7A6758] text-base space-y-2 py-10">
-                  <TrendingUp className="w-8 h-8 text-[#6F4E37]/60 animate-pulse" />
-                  <span className="text-base font-medium text-center">
-                    {timeScale === 'keseluruhan' ? 'Belum ada data pendapatan keseluruhan' :
-                     timeScale === 'harian' ? 'Belum ada data pendapatan hari ini' :
-                     timeScale === 'mingguan' ? 'Belum ada data pendapatan minggu ini' :
-                     timeScale === 'bulanan' ? 'Belum ada data pendapatan bulan ini' :
-                     'Belum ada data pendapatan tahun ini'}
+              </div>
+
+              {hasRevenueData && selectedChartPointIdx !== null && lineChartPoints.points[selectedChartPointIdx] && (
+                <div className="mb-3 px-3.5 py-2 rounded-xl bg-[#FAF5EE] border border-[#DFCEB8] flex items-center justify-between gap-2 text-sm">
+                  <span className="font-semibold text-[#6E5A4B]">
+                    Titik Terpilih ({lineChartPoints.points[selectedChartPointIdx].label}):
+                  </span>
+                  <span className="font-extrabold font-mono text-[#6F4E37]">
+                    {formatRupiah(lineChartPoints.points[selectedChartPointIdx].value)}
                   </span>
                 </div>
               )}
-            </div>
 
-            <div className="mt-4 pt-3 border-t border-[#DFCEB8] flex flex-wrap items-center justify-between gap-2 text-sm text-[#6E5A4B] font-medium">
-              <span>
-                {timeScale === 'keseluruhan' ? 'Ikhtisar tren pendapatan tahunan keseluruhan. Ketuk titik grafik untuk detail.' :
-                 timeScale === 'harian' ? 'Ikhtisar tren pendapatan kumulatif per jam. Ketuk titik grafik untuk detail.' :
-                 timeScale === 'mingguan' ? 'Ikhtisar tren pendapatan harian minggu ini. Ketuk titik grafik untuk detail.' :
-                 timeScale === 'bulanan' ? 'Ikhtisar tren pendapatan mingguan bulan ini. Ketuk titik grafik untuk detail.' :
-                 'Ikhtisar tren pendapatan bulanan tahun ini. Ketuk titik grafik untuk detail.'}
-              </span>
-              <span className="text-[#4A3323] font-bold flex items-center gap-1 uppercase text-xs">
-                <Info className="w-4 h-4 text-[#6F4E37]" /> Sync Engine Connected
-              </span>
-            </div>
-          </div>
+              <div className="flex-1 w-full h-48 pt-2 flex flex-col justify-between relative">
+                {hasRevenueData ? (
+                  <div className="w-full h-full">
+                    <svg viewBox="0 0 500 130" className="w-full h-full overflow-visible">
+                      <defs>
+                        <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#6F4E37" stopOpacity="0.28" />
+                          <stop offset="100%" stopColor="#6F4E37" stopOpacity="0.0" />
+                        </linearGradient>
+                      </defs>
 
-          {/* Donut Chart: Top Services */}
-          <div className="bg-[#FCF9F4] rounded-2xl p-5 sm:p-6 border border-[#DFCEB8] shadow-premium-sm flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-4 border-b border-[#DFCEB8] pb-3.5">
-                <h3 className="text-base font-bold text-[#141414] flex items-center gap-2">
-                  <Award className="w-5 h-5 text-[#6F4E37]" />
-                  Layanan Terfavorit
-                </h3>
+                      {/* Gridlines */}
+                      {[0, 0.5, 1].map((ratio, idx) => {
+                        const y = 15 + ratio * 95;
+                        return (
+                          <g key={idx}>
+                            <line
+                              x1="50"
+                              y1={y}
+                              x2="485"
+                              y2={y}
+                              stroke="#DFCEB8"
+                              strokeWidth="1"
+                              strokeDasharray="4,4"
+                              opacity="1"
+                            />
+                            <text
+                              x="45"
+                              y={y + 3}
+                              textAnchor="end"
+                              fill="#6E5A4B"
+                              className="text-[9px] font-mono font-bold opacity-85"
+                            >
+                              {formatCompactRupiah(maxRevenueValue * (1 - ratio))}
+                            </text>
+                          </g>
+                        );
+                      })}
+
+                      <path d={lineChartPoints.area} fill="url(#revenueAreaGrad)" />
+
+                      <path
+                        d={lineChartPoints.path}
+                        fill="none"
+                        stroke="#6F4E37"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+
+                      {lineChartPoints.points.map((p, idx) => {
+                        const isSelected = selectedChartPointIdx === idx;
+                        return (
+                          <g
+                            key={idx}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`${p.label}: ${p.raw}`}
+                            onClick={() => setSelectedChartPointIdx((prev) => (prev === idx ? null : idx))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedChartPointIdx((prev) => (prev === idx ? null : idx));
+                              }
+                            }}
+                            className="group/dot cursor-pointer"
+                          >
+                            <circle cx={p.x} cy={p.y} r="14" fill="transparent" />
+                            <circle
+                              cx={p.x}
+                              cy={p.y}
+                              r={isSelected ? '5' : '3.5'}
+                              fill={isSelected ? '#6F4E37' : '#FCF9F4'}
+                              stroke="#6F4E37"
+                              strokeWidth="2"
+                              className="transition-all duration-150 group-hover/dot:fill-[#6F4E37]"
+                            />
+
+                            <foreignObject
+                              x={Math.min(Math.max(p.x - 45, 5), 405)}
+                              y={Math.max(p.y - 34, 0)}
+                              width="90"
+                              height="30"
+                              className={`pointer-events-none transition-opacity duration-150 z-50 overflow-visible ${
+                                isSelected ? 'opacity-100' : 'opacity-0 group-hover/dot:opacity-100'
+                              }`}
+                            >
+                              <div className="bg-[#141414] text-[#E8D8C3] text-[10px] px-1.5 py-1 rounded-lg shadow-md text-center leading-none font-bold border border-[#6F4E37]/40">
+                                <span className="block opacity-85">{p.label}</span>
+                                <span className="block mt-0.5 text-white">{p.raw}</span>
+                              </div>
+                            </foreignObject>
+                          </g>
+                        );
+                      })}
+
+                      {lineChartPoints.points
+                        .filter((_, idx) => idx % xAxisStep === 0 || idx === lineChartPoints.points.length - 1)
+                        .map((p, idx) => (
+                          <text
+                            key={idx}
+                            x={p.x}
+                            y="125"
+                            textAnchor="middle"
+                            fill="#6E5A4B"
+                            className="text-[9px] font-bold opacity-85"
+                          >
+                            {p.label}
+                          </text>
+                        ))}
+                    </svg>
+                  </div>
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center text-[#7A6758] text-base space-y-2 py-10">
+                    <TrendingUp className="w-8 h-8 text-[#6F4E37]/60 animate-pulse" />
+                    <span className="text-base font-medium text-center">
+                      {timeScale === 'periode'
+                        ? `Belum ada data pendapatan pada ${boundaries.label}`
+                        : timeScale === 'bulanan'
+                          ? 'Belum ada data pendapatan bulanan'
+                          : 'Belum ada data pendapatan tahunan'}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-col items-center justify-center">
-                <div className="relative w-36 h-36 mb-4">
-                  <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 w-full h-full">
-                    <circle
-                      cx={size / 2}
-                      cy={size / 2}
-                      r={radius}
-                      fill="transparent"
-                      stroke="#EAE0D2"
-                      strokeWidth={strokeWidth}
-                    />
-                    {/* Reset accumulated percentage */}
-                    {(() => { accumulatedPercentage = 0; return null; })()}
-                    {topServices.map((item, idx) => {
-                      const dashArray = (item.percentage / 100) * circumference;
-                      const dashOffset = circumference - (accumulatedPercentage / 100) * circumference;
-                      accumulatedPercentage += item.percentage;
-                      
-                      const isHovered = hoveredSlice === idx;
+              <div className="mt-4 pt-3 border-t border-[#DFCEB8] flex flex-wrap items-center justify-between gap-2 text-sm text-[#6E5A4B] font-medium">
+                <span>
+                  {timeScale === 'periode'
+                    ? boundaries.isSingleDay
+                      ? 'Tren pendapatan per jam (WIB) untuk tanggal terpilih. Ketuk titik grafik untuk detail.'
+                      : 'Tren pendapatan harian dalam rentang filter global. Ketuk titik grafik untuk detail.'
+                    : timeScale === 'bulanan'
+                      ? 'Ikhtisar tren pendapatan 6 bulan terakhir. Ketuk titik grafik untuk detail.'
+                      : 'Ikhtisar tren pendapatan tahunan keseluruhan. Ketuk titik grafik untuk detail.'}
+                </span>
+                <span className="text-[#4A3323] font-bold flex items-center gap-1 uppercase text-xs">
+                  <Info className="w-4 h-4 text-[#6F4E37]" /> Sync Engine Connected
+                </span>
+              </div>
+            </div>
 
-                      return (
+            {/* Donut Chart: Top Services */}
+            <div className="bg-[#FCF9F4] rounded-2xl p-5 sm:p-6 border border-[#DFCEB8] shadow-premium-sm flex flex-col justify-between">
+              <div>
+                <div className="flex justify-between items-center mb-4 border-b border-[#DFCEB8] pb-3.5">
+                  <h3 className="text-base font-bold text-[#141414] flex items-center gap-2">
+                    <Award className="w-5 h-5 text-[#6F4E37]" />
+                    Layanan Terfavorit
+                  </h3>
+                </div>
+
+                {topServices.length > 0 ? (
+                  <div className="flex flex-col items-center justify-center">
+                    <div className="relative w-36 h-36 mb-4">
+                      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 w-full h-full">
                         <circle
-                          key={idx}
                           cx={size / 2}
                           cy={size / 2}
                           r={radius}
                           fill="transparent"
-                          stroke={item.color}
-                          strokeWidth={isHovered ? strokeWidth + 3 : strokeWidth}
-                          strokeDasharray={`${dashArray} ${circumference}`}
-                          strokeDashoffset={dashOffset}
-                          strokeLinecap="round"
-                          className="transition-all duration-200 cursor-pointer"
+                          stroke="#EAE0D2"
+                          strokeWidth={strokeWidth}
+                        />
+                        {(() => {
+                          accumulatedPercentage = 0;
+                          return null;
+                        })()}
+                        {topServices.slice(0, 3).map((item, idx) => {
+                          const dashArray = (item.percentage / 100) * circumference;
+                          const dashOffset = circumference - (accumulatedPercentage / 100) * circumference;
+                          accumulatedPercentage += item.percentage;
+
+                          const isHovered = hoveredSlice === idx;
+
+                          return (
+                            <circle
+                              key={idx}
+                              cx={size / 2}
+                              cy={size / 2}
+                              r={radius}
+                              fill="transparent"
+                              stroke={item.color}
+                              strokeWidth={isHovered ? strokeWidth + 3 : strokeWidth}
+                              strokeDasharray={`${dashArray} ${circumference}`}
+                              strokeDashoffset={dashOffset}
+                              strokeLinecap="round"
+                              className="transition-all duration-200 cursor-pointer"
+                              onMouseEnter={() => setHoveredSlice(idx)}
+                              onMouseLeave={() => setHoveredSlice(null)}
+                              onClick={() => setHoveredSlice((prev) => (prev === idx ? null : idx))}
+                              style={{
+                                transformOrigin: 'center',
+                                transform: isHovered ? 'scale(1.01)' : 'scale(1)',
+                              }}
+                            />
+                          );
+                        })}
+                      </svg>
+
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-[11px] font-bold text-[#6E5A4B] uppercase tracking-widest leading-none">Nota</span>
+                        <span className="text-2xl font-bold text-[#141414] mt-0.5 font-mono">{successTransactionsCount}</span>
+                      </div>
+                    </div>
+
+                    <div className="w-full space-y-1.5">
+                      {topServices.slice(0, 4).map((item, idx) => (
+                        <button
+                          type="button"
+                          key={idx}
+                          className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 cursor-pointer text-left ${
+                            hoveredSlice === idx ? 'bg-[#F5EDE2]' : 'hover:bg-[#FAF5EE]'
+                          }`}
                           onMouseEnter={() => setHoveredSlice(idx)}
                           onMouseLeave={() => setHoveredSlice(null)}
                           onClick={() => setHoveredSlice((prev) => (prev === idx ? null : idx))}
-                          style={{
-                            transformOrigin: 'center',
-                            transform: isHovered ? 'scale(1.01)' : 'scale(1)',
-                          }}
-                        />
-                      );
-                    })}
-                  </svg>
-
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-[11px] font-bold text-[#6E5A4B] uppercase tracking-widest leading-none">Total</span>
-                    <span className="text-2xl font-bold text-[#141414] mt-0.5 font-mono">{successTransactionsCount}</span>
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className="w-3 h-3 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <span className="text-sm font-semibold text-[#4A3B31] truncate">{item.name}</span>
+                          </div>
+                          <div className="text-right text-sm flex-shrink-0 ml-2">
+                            <span className="font-bold text-[#141414] font-mono">{item.percentage}%</span>
+                            <span className="text-xs text-[#7A6758] ml-1 font-normal">({item.count}x)</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-
-                <div className="w-full space-y-1.5">
-                  {topServices.slice(0, 3).map((item, idx) => (
-                    <button
-                      type="button"
-                      key={idx} 
-                      className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 cursor-pointer text-left ${
-                        hoveredSlice === idx ? 'bg-[#F5EDE2]' : 'hover:bg-[#FAF5EE]'
-                      }`}
-                      onMouseEnter={() => setHoveredSlice(idx)}
-                      onMouseLeave={() => setHoveredSlice(null)}
-                      onClick={() => setHoveredSlice((prev) => (prev === idx ? null : idx))}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div 
-                          className="w-3 h-3 rounded-full flex-shrink-0" 
-                          style={{ backgroundColor: item.color }} 
-                        />
-                        <span className="text-sm font-semibold text-[#4A3B31] truncate">{item.name}</span>
-                      </div>
-                      <div className="text-right text-sm flex-shrink-0 ml-2">
-                        <span className="font-bold text-[#141414] font-mono">{item.percentage}%</span>
-                        <span className="text-xs text-[#7A6758] ml-1 font-normal">({item.count} Sesi)</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
+                ) : (
+                  <div className="py-12 text-center text-sm text-[#7A6758] space-y-2">
+                    <Award className="w-8 h-8 text-[#6F4E37]/40 mx-auto" />
+                    <p>Belum ada layanan atau produk terjual pada periode ini.</p>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
 
         </div>
       ) : (
@@ -927,9 +994,9 @@ export default function DashboardView({
         </div>
       )}
 
-      {/* ────────────────── 3. APPOINTMENTS + QUEUE HEALTH + SHIFT OPERATION (2 cols portrait, 3 cols landscape) ────────────────── */}
+      {/* ────────────────── 3. SHIFT OPERATION + QUEUE HEALTH + APPOINTMENTS ────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 @[840px]:grid-cols-3 gap-6">
-        
+
         {/* Active Shift Controls */}
         <div className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-6 shadow-premium-sm flex flex-col justify-between min-h-[220px]">
           <div>
@@ -955,10 +1022,11 @@ export default function DashboardView({
                     <span className="text-xs font-bold text-[#6E5A4B] uppercase tracking-wider block">Laci Kas Ekspektasi</span>
                     <span className="text-base font-bold text-[#141414] font-mono">Rp {shiftSummary.expectedCash.toLocaleString('id-ID')}</span>
                   </div>
-                  <button 
+                  <button
                     type="button"
                     onClick={() => {
                       setActualCashInput('');
+                      setClosingNotesInput('');
                       setConfirmChecked(false);
                       setIsCloseShiftModalOpen(true);
                     }}
@@ -992,7 +1060,7 @@ export default function DashboardView({
                   <span className="text-lg font-bold text-[#141414] font-mono">{queueCount} Records</span>
                 </div>
                 {queueCount > 0 && isOnline && (
-                  <button 
+                  <button
                     type="button"
                     onClick={() => {
                       if (typeof window !== 'undefined') {
@@ -1049,9 +1117,9 @@ export default function DashboardView({
       </div>
 
       {/* ────────────────── SRE TELEMETRY COLLAPSIBLE PANEL ────────────────── */}
-      {userRole === 'Owner/Manager' && systemDiagnostics !== null && (
+      {isOwner && systemDiagnostics !== null && (
         <section className="bg-[#FCF9F4] border border-[#DFCEB8] rounded-2xl p-4 shadow-premium-sm">
-          <button 
+          <button
             type="button"
             onClick={() => setIsSystemDiagnosticsOpen(!isSystemDiagnosticsOpen)}
             aria-expanded={isSystemDiagnosticsOpen}
@@ -1071,7 +1139,7 @@ export default function DashboardView({
             <div className="mt-4 pt-4 border-t border-[#DFCEB8] grid grid-cols-1 md:grid-cols-2 gap-6 text-xs font-semibold text-[#4A3B31]">
               <div className="space-y-4">
                 <h4 className="text-[10px] font-bold text-[#4A3323] uppercase tracking-widest border-b border-[#DFCEB8] pb-1">Circuit Breaker &amp; Clock Sync</h4>
-                
+
                 <div className="grid grid-cols-2 gap-3 font-mono">
                   <div className="bg-[#FAF5EE] p-3 rounded-xl border border-[#DFCEB8]">
                     <span className="text-[9px] font-bold text-[#6E5A4B] uppercase block mb-1">Breaker Status</span>
@@ -1110,7 +1178,7 @@ export default function DashboardView({
                       <div key={index} className="p-2.5 bg-[#FCF9F4] rounded-lg border border-red-200 font-mono text-xs leading-tight space-y-1">
                         <div className="flex justify-between items-center text-red-700">
                           <span className="font-bold">{issue.type}</span>
-                          <span className="text-[#7A6758] text-[10px]">{issue.quarantinedAt?.split('T')[1]?.substring(0,8)}</span>
+                          <span className="text-[#7A6758] text-[10px]">{issue.quarantinedAt?.split('T')[1]?.substring(0, 8)}</span>
                         </div>
                         <p className="text-[#4A3B31] truncate">Err: {issue.errorLog}</p>
                         <span className="text-[#7A6758] text-[10px] block select-all">Correlation: {issue.correlationId}</span>
@@ -1134,7 +1202,7 @@ export default function DashboardView({
       {isCloseShiftModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-[#141414]/60 backdrop-blur-md" onClick={() => setIsCloseShiftModalOpen(false)} />
-          
+
           <div className="relative bg-[#FCF9F4] border border-[#DFCEB8] max-w-md w-full rounded-3xl p-6 shadow-premium-lg overflow-hidden max-h-[92vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-3 border-b border-[#DFCEB8]">
               <h3 className="text-lg font-bold text-[#141414] flex items-center gap-2 font-display">
@@ -1167,7 +1235,6 @@ export default function DashboardView({
                 </div>
               </div>
 
-              {/* Input Actual Cash */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-[#4A3323]">
                   Uang Tunai Fisik Aktual di Laci (Rupiah)
@@ -1186,7 +1253,6 @@ export default function DashboardView({
                 </div>
               </div>
 
-              {/* Variance display */}
               {actualCashInput.trim() !== '' && (
                 <div className="flex justify-between items-center p-3.5 rounded-xl border text-base font-bold font-mono bg-[#FAF5EE] border-[#DFCEB8] text-[#141414]">
                   <span>Selisih (Variance):</span>
@@ -1201,7 +1267,19 @@ export default function DashboardView({
                 </div>
               )}
 
-              {/* Checkbox Gate */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#4A3323]">
+                  Catatan Tutup Shift {actualCashInput.trim() !== '' && calculatedVariance !== 0 ? '(Disarankan saat ada selisih)' : '(Opsional)'}
+                </label>
+                <textarea
+                  rows={2}
+                  value={closingNotesInput}
+                  onChange={(e) => setClosingNotesInput(e.target.value)}
+                  placeholder="Contoh: Selisih karena uang receh / beli air galon..."
+                  className="w-full bg-[#FAF5EE] border border-[#DFCEB8] rounded-xl px-3.5 py-2.5 text-base font-normal text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] resize-none"
+                />
+              </div>
+
               <label htmlFor="confirm-close-check" className="flex items-start gap-3 pt-1 min-h-[44px] select-none cursor-pointer">
                 <input
                   type="checkbox"
