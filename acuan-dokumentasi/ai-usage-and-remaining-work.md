@@ -33,7 +33,7 @@ Selama pengerjaan proyek ini, saya menggunakan AI untuk **belajar memahami kode 
 | Referensi | Item | Keterangan |
 | :--- | :--- | :--- |
 | `04` / `G-07` | **Bayar Campur (*Split Payment*), Diskon Manual & *Open Bill*** | Baru mendukung 1 metode bayar per nota + diskon otomatis tier member; belum ada *split payment* (misal Tunai + QRIS), diskon manual/voucher kasir, dan tahan nota (*open bill*). |
-| `04` / `G-04`, `G-12` | **Catatan Tip Kapster & Kas Keluar (*Petty Cash*)** | Belum ada pencatatan uang tip kapster (terpisah dari omset) dan kas keluar operasional harian di shift. |
+| `04` / `G-04`, `G-12` | **Kas Keluar (*Petty Cash*)** | **Catatan Tip Kapster** sudah tersedia (`transactions.tip_amount`, terpisah dari omset & laci kas, tampil di *Komisi Kapster* + Excel); pencatatan kas keluar operasional harian (*petty cash*) di shift belum ditambahkan. |
 | `04` / `G-12` | **Ekspor Laporan PDF** | Dashboard Owner sudah memiliki **1 filter tanggal global**, **Rekap Shift & Selisih Kas** (+ catatan tutup shift) sudah tersedia di sub-tab Terminal POS, dan seluruh ekspor laporan (*Dashboard, Rekap Shift, Riwayat Transaksi, Komisi Kapster*) sudah menggunakan format **Excel (`.xlsx`)**; ekspor PDF belum ditambahkan. |
 | `04` / `G-11` | **Kunci Layar PIN & Ganti Kasir Cepat** | Belum ada *PIN lock screen* untuk perpindahan kasir cepat tanpa login ulang email & password. |
 | `04` / `G-08` | **Pengembalian Dana (*Refund*) Lintas Hari** | Baru tersedia **Void** dengan otorisasi PIN/OTP Owner; belum dipisahkan alur khusus *Refund* untuk transaksi hari sebelumnya. |

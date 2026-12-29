@@ -254,8 +254,8 @@ try {
       INSERT INTO public.cash_shifts (id, cashier_id, operator_name, starting_cash, expected_cash, status)
       VALUES (v_shift_id, v_kasir_id, 'Kasir Barbershop', 200000, 200000, 'Open');
 
-      INSERT INTO public.transactions (id, customer_id, processed_by, shift_id, therapist_id, payment_method, status, total_amount, discount_amount)
-      VALUES (v_tx_id, '00000000-0000-0000-0000-000000000000', v_kasir_id, v_shift_id, v_kapster_id, 'Cash', 'Draft', 220000, 0);
+      INSERT INTO public.transactions (id, customer_id, processed_by, shift_id, therapist_id, payment_method, status, total_amount, discount_amount, tip_amount)
+      VALUES (v_tx_id, '00000000-0000-0000-0000-000000000000', v_kasir_id, v_shift_id, v_kapster_id, 'Cash', 'Draft', 220000, 0, 15000);
 
       INSERT INTO public.transaction_items (transaction_id, service_id, price_at_sale, quantity)
       VALUES
@@ -271,8 +271,8 @@ try {
       IF v_stock <> 13 THEN RAISE EXCEPTION 'FAIL: expected retail stock 13, got %', v_stock; END IF;
 
       SELECT * INTO v_comm FROM public.v_kapster_commission_summary WHERE therapist_id = v_kapster_id;
-      IF v_comm.total_subtotal_before_discount <> 50000 OR v_comm.total_commission <> 20000 THEN
-        RAISE EXCEPTION 'FAIL: commission included retail! subtotal=%, comm=%', v_comm.total_subtotal_before_discount, v_comm.total_commission;
+      IF v_comm.total_subtotal_before_discount <> 50000 OR v_comm.total_commission <> 20000 OR v_comm.total_tip <> 15000 OR v_comm.total_payout <> 35000 THEN
+        RAISE EXCEPTION 'FAIL: commission/tip mismatch! subtotal=%, comm=%, tip=%, payout=%', v_comm.total_subtotal_before_discount, v_comm.total_commission, v_comm.total_tip, v_comm.total_payout;
       END IF;
 
       -- C. Anti-bypass check: direct void update must fail
@@ -294,6 +294,11 @@ try {
 
       SELECT stock_qty INTO v_stock FROM public.services WHERE id = v_retail_id;
       IF v_stock <> 15 THEN RAISE EXCEPTION 'FAIL: expected stock restored to 15, got %', v_stock; END IF;
+
+      SELECT * INTO v_comm FROM public.v_kapster_commission_summary WHERE therapist_id = v_kapster_id;
+      IF v_comm.total_tip <> 0 OR v_comm.total_payout <> 0 THEN
+        RAISE EXCEPTION 'FAIL: voided tx tip was not rolled back! tip=%, payout=%', v_comm.total_tip, v_comm.total_payout;
+      END IF;
 
       -- E. Owner generates 1x OTP, restocks +5, inserts walk-in queue
       PERFORM set_config('request.jwt.claims', '{"sub":"0e553900-993e-44f7-8503-195b0c7a537b","email":"owner-terminal@fenina.com","role":"authenticated","user_metadata":{"role":"Owner/Manager"}}', true);

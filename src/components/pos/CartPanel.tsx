@@ -18,6 +18,8 @@ interface CartPanelProps {
   therapists: Therapist[];
   selectedTherapistId: string;
   setSelectedTherapistId: (id: string) => void;
+  tipAmountInput?: string;
+  setTipAmountInput?: (val: string) => void;
   hasServiceInCart?: boolean;
   CHECKOUT_V2_ENABLED: boolean;
   isCheckoutDisabled: boolean;
@@ -51,6 +53,8 @@ export default function CartPanel({
   therapists,
   selectedTherapistId,
   setSelectedTherapistId,
+  tipAmountInput = '',
+  setTipAmountInput,
   hasServiceInCart = true,
   CHECKOUT_V2_ENABLED,
   isCheckoutDisabled,
@@ -233,6 +237,34 @@ export default function CartPanel({
             Rp {grandTotal.toLocaleString('id-ID')}
           </span>
         </div>
+
+        {/* Optional Kapster Tip Input (separate from omset & cash drawer) */}
+        {selectedTherapistId && setTipAmountInput && (
+          <div className="pt-2 border-t border-dashed border-[#DFCEB8] space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="pos-tip-input" className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B]">
+                Tip Kapster <span className="font-normal normal-case text-[#9C8B7A]">(Opsional)</span>
+              </label>
+              <div className="relative w-36">
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#6E5A4B] pointer-events-none">Rp</span>
+                <input
+                  id="pos-tip-input"
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={tipAmountInput}
+                  onChange={(e) => setTipAmountInput(e.target.value)}
+                  disabled={isCheckingOut}
+                  placeholder="0"
+                  className="w-full min-h-[40px] bg-[#FCF9F4] border border-[#DFCEB8] rounded-lg pl-8 pr-2.5 py-1 text-right text-base font-mono font-bold text-[#141414] placeholder:text-[#9C8B7A] focus:outline-none focus:border-[#6F4E37] disabled:opacity-50"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-[#7A6758] font-normal">
+              100% untuk kapster · tidak masuk omset &amp; laci kas toko.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Payment Selection */}

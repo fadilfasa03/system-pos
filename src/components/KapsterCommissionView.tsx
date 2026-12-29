@@ -27,6 +27,7 @@ interface CommissionTxRow {
   therapist_id: string | null;
   total_amount: number;
   discount_amount: number;
+  tip_amount: number;
   subtotal_before_discount: number; // Strictly service items before discount
   retail_subtotal: number;          // Retail items excluded from kapster commission
   payment_method: string;
@@ -123,6 +124,7 @@ export default function KapsterCommissionView({
           therapist_id,
           total_amount,
           discount_amount,
+          tip_amount,
           payment_method,
           customer_name,
           created_at,
@@ -175,6 +177,7 @@ export default function KapsterCommissionView({
           therapist_id: row.therapist_id || null,
           total_amount: totalAmount,
           discount_amount: discountAmount,
+          tip_amount: Math.max(0, Number(row.tip_amount) || 0),
           subtotal_before_discount: serviceSubtotal,
           retail_subtotal: retailSubtotal,
           payment_method: row.payment_method || 'Cash',
@@ -244,6 +247,7 @@ export default function KapsterCommissionView({
           therapist_id: item.metadata?.therapist_id || null,
           total_amount: totalAmount,
           discount_amount: discountAmount,
+          tip_amount: Math.max(0, Number(item.metadata?.tip_amount) || 0),
           subtotal_before_discount: serviceSubtotal,
           retail_subtotal: retailSubtotal,
           payment_method: item.metadata?.payment_method || 'Cash',
@@ -256,11 +260,11 @@ export default function KapsterCommissionView({
     return [...offlineTxs, ...onlineTxs];
   }, [onlineTxs, offlineQueue, dateRange.startIso, dateRange.endIso]);
 
-  // Per-kapster commission aggregation (percentage of SERVICE subtotal BEFORE discount; retail excluded)
+  // Per-kapster commission & tip aggregation (percentage of SERVICE subtotal BEFORE discount; tip 100% for kapster)
   const kapsterSummaries = useMemo(() => {
     const txByKapster: Record<string, CommissionTxRow[]> = {};
     combinedTxs.forEach((tx) => {
-      if (!tx.therapist_id || tx.subtotal_before_discount <= 0) return;
+      if (!tx.therapist_id || (tx.subtotal_before_discount <= 0 && tx.tip_amount <= 0)) return;
       if (!txByKapster[tx.therapist_id]) txByKapster[tx.therapist_id] = [];
       txByKapster[tx.therapist_id].push(tx);
     });
@@ -269,13 +273,15 @@ export default function KapsterCommissionView({
       .map((t) => {
         const rate = Math.min(100, Math.max(0, Number(t.commission_rate) || 0));
         const txs = txByKapster[t.id] || [];
-        const totalJobs = txs.length;
+        const totalJobs = txs.filter((tx) => tx.subtotal_before_discount > 0).length;
         const totalSubtotal = txs.reduce((sum, tx) => sum + tx.subtotal_before_discount, 0);
         const totalNetRevenue = txs.reduce((sum, tx) => sum + tx.total_amount, 0);
         const totalCommission = txs.reduce(
           (sum, tx) => sum + Math.round(tx.subtotal_before_discount * (rate / 100)),
           0
         );
+        const totalTip = txs.reduce((sum, tx) => sum + tx.tip_amount, 0);
+        const totalPayout = totalCommission + totalTip;
 
         return {
           therapist: t,
@@ -284,10 +290,12 @@ export default function KapsterCommissionView({
           totalSubtotal,
           totalNetRevenue,
           totalCommission,
+          totalTip,
+          totalPayout,
           txs
         };
       })
-      .sort((a, b) => b.totalCommission - a.totalCommission || b.totalJobs - a.totalJobs || a.therapist.nama.localeCompare(b.therapist.nama));
+      .sort((a, b) => b.totalPayout - a.totalPayout || b.totalJobs - a.totalJobs || a.therapist.nama.localeCompare(b.therapist.nama));
   }, [therapists, combinedTxs]);
 
   const filteredSummaries = useMemo(() => {
@@ -319,8 +327,8 @@ export default function KapsterCommissionView({
   const handleExportExcel = () => {
     void downloadExcelSheets(`komisi-kapster-${preset}-${todayStr}.xlsx`, [
       {
-        name: 'Komisi Kapster',
-        headers: ['Nama Kapster', 'Status', 'Komisi (%)', 'Jumlah Kerja', 'Subtotal Sebelum Diskon (IDR)', 'Total Komisi (IDR)'],
+        name: 'Komisi & Tip Kapster',
+        headers: ['Nama Kapster', 'Status', 'Komisi (%)', 'Jumlah Kerja', 'Subtotal Jasa Sebelum Diskon (IDR)', 'Komisi (IDR)', 'Tip (IDR)', 'Total Terima (IDR)'],
         rows: filteredSummaries.map((r) => [
           r.therapist.nama,
           r.therapist.is_active ? 'Aktif' : 'Nonaktif',
@@ -328,6 +336,8 @@ export default function KapsterCommissionView({
           r.totalJobs,
           Math.round(r.totalSubtotal),
           Math.round(r.totalCommission),
+          Math.round(r.totalTip),
+          Math.round(r.totalPayout),
         ]),
       },
     ]);
@@ -455,19 +465,21 @@ export default function KapsterCommissionView({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#FAF5EE] border-b border-[#DFCEB8] text-[#6E5A4B]">
-                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Kapster</th>
-                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Komisi (%)</th>
-                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Jumlah Kerja</th>
-                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Subtotal Layanan</th>
-                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider">Komisi Didapat</th>
-                  <th className="py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-right">Rincian</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Kapster</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Komisi (%)</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Kerja</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Subtotal Jasa</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Komisi</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Tip</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider">Total Terima</th>
+                  <th className="py-3.5 px-4 text-xs font-bold uppercase tracking-wider text-right">Rincian</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DFCEB8]/60">
                 {filteredSummaries.length > 0 ? (
                   filteredSummaries.map((row) => (
                     <tr key={row.therapist.id} className="hover:bg-[#FAF5EE] transition-colors">
-                      <td className="py-4 px-5">
+                      <td className="py-4 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-full bg-[#6F4E37] text-[#FCF9F4] flex items-center justify-center text-sm font-bold shadow-premium-sm flex-shrink-0">
                             {row.therapist.nama.charAt(0).toUpperCase()}
@@ -480,23 +492,33 @@ export default function KapsterCommissionView({
                           </div>
                         </div>
                       </td>
-                      <td className="py-4 px-5 whitespace-nowrap">
+                      <td className="py-4 px-4 whitespace-nowrap">
                         <span className="inline-flex items-center px-2.5 py-1 rounded-md text-sm font-bold font-mono bg-[#F5EDE2] text-[#4A3323] border border-[#DFCEB8]">
                           {row.rate}%
                         </span>
                       </td>
-                      <td className="py-4 px-5 text-base font-bold text-[#141414] font-mono whitespace-nowrap">
-                        {row.totalJobs} Transaksi
+                      <td className="py-4 px-4 text-base font-bold text-[#141414] font-mono whitespace-nowrap">
+                        {row.totalJobs}x
                       </td>
-                      <td className="py-4 px-5 text-base font-medium text-[#4A3B31] font-mono whitespace-nowrap">
+                      <td className="py-4 px-4 text-base font-medium text-[#4A3B31] font-mono whitespace-nowrap">
                         Rp {row.totalSubtotal.toLocaleString('id-ID')}
                       </td>
-                      <td className="py-4 px-5 whitespace-nowrap">
-                        <span className="text-base font-extrabold text-[#6F4E37] font-mono">
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className="text-base font-bold text-[#4A3323] font-mono">
                           Rp {row.totalCommission.toLocaleString('id-ID')}
                         </span>
                       </td>
-                      <td className="py-4 px-5 text-right whitespace-nowrap">
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className={`text-base font-bold font-mono ${row.totalTip > 0 ? 'text-emerald-700' : 'text-[#9C8B7A]'}`}>
+                          Rp {row.totalTip.toLocaleString('id-ID')}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className="text-base font-extrabold text-[#6F4E37] font-mono">
+                          Rp {row.totalPayout.toLocaleString('id-ID')}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setSelectedKapsterId(row.therapist.id)}
@@ -510,7 +532,7 @@ export default function KapsterCommissionView({
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-base text-[#6E5A4B] font-semibold">
+                    <td colSpan={8} className="py-10 text-center text-base text-[#6E5A4B] font-semibold">
                       Belum ada kapster yang terdaftar. Tambahkan kapster di menu Manajemen Staf &amp; Kapster.
                     </td>
                   </tr>
@@ -519,17 +541,23 @@ export default function KapsterCommissionView({
               {filteredSummaries.length > 0 && (
                 <tfoot>
                   <tr className="bg-[#FAF5EE] border-t-2 border-[#DFCEB8] font-bold">
-                    <td colSpan={2} className="py-4 px-5 text-sm text-[#141414] uppercase tracking-wider">
+                    <td colSpan={2} className="py-4 px-4 text-sm text-[#141414] uppercase tracking-wider">
                       Total Keseluruhan
                     </td>
-                    <td className="py-4 px-5 text-base text-[#141414] font-mono whitespace-nowrap">
-                      {filteredSummaries.reduce((s, r) => s + r.totalJobs, 0)} Transaksi
+                    <td className="py-4 px-4 text-base text-[#141414] font-mono whitespace-nowrap">
+                      {filteredSummaries.reduce((s, r) => s + r.totalJobs, 0)}x
                     </td>
-                    <td className="py-4 px-5 text-base text-[#141414] font-mono whitespace-nowrap">
+                    <td className="py-4 px-4 text-base text-[#141414] font-mono whitespace-nowrap">
                       Rp {filteredSummaries.reduce((s, r) => s + r.totalSubtotal, 0).toLocaleString('id-ID')}
                     </td>
-                    <td colSpan={2} className="py-4 px-5 text-base font-extrabold text-[#6F4E37] font-mono whitespace-nowrap">
+                    <td className="py-4 px-4 text-base font-bold text-[#4A3323] font-mono whitespace-nowrap">
                       Rp {filteredSummaries.reduce((s, r) => s + r.totalCommission, 0).toLocaleString('id-ID')}
+                    </td>
+                    <td className="py-4 px-4 text-base font-bold text-emerald-700 font-mono whitespace-nowrap">
+                      Rp {filteredSummaries.reduce((s, r) => s + r.totalTip, 0).toLocaleString('id-ID')}
+                    </td>
+                    <td colSpan={2} className="py-4 px-4 text-base font-extrabold text-[#6F4E37] font-mono whitespace-nowrap">
+                      Rp {filteredSummaries.reduce((s, r) => s + r.totalPayout, 0).toLocaleString('id-ID')}
                     </td>
                   </tr>
                 </tfoot>
@@ -581,21 +609,27 @@ export default function KapsterCommissionView({
             </div>
 
             {/* Summary Strip */}
-            <div className="grid grid-cols-3 gap-3 px-6 py-4 border-b border-[#DFCEB8] bg-[#F5EDE2]/60 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 px-6 py-4 border-b border-[#DFCEB8] bg-[#F5EDE2]/60 text-center">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Kerja</span>
                 <span className="text-base font-extrabold text-[#141414] font-mono">{selectedDetail.totalJobs}x</span>
               </div>
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Subtotal</span>
-                <span className="text-sm font-bold text-[#141414] font-mono">
-                  Rp {selectedDetail.totalSubtotal.toLocaleString('id-ID')}
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Komisi</span>
+                <span className="text-sm font-bold text-[#4A3323] font-mono">
+                  Rp {selectedDetail.totalCommission.toLocaleString('id-ID')}
                 </span>
               </div>
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Total Komisi</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Tip</span>
+                <span className="text-sm font-bold text-emerald-700 font-mono">
+                  Rp {selectedDetail.totalTip.toLocaleString('id-ID')}
+                </span>
+              </div>
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Total Terima</span>
                 <span className="text-sm font-extrabold text-[#6F4E37] font-mono">
-                  Rp {selectedDetail.totalCommission.toLocaleString('id-ID')}
+                  Rp {selectedDetail.totalPayout.toLocaleString('id-ID')}
                 </span>
               </div>
             </div>
@@ -641,11 +675,21 @@ export default function KapsterCommissionView({
                           </p>
                         )}
                       </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Komisi</span>
-                        <span className="text-base font-extrabold text-[#6F4E37] font-mono">
-                          + Rp {txCommission.toLocaleString('id-ID')}
-                        </span>
+                      <div className="text-right shrink-0 space-y-1">
+                        <div>
+                          <span className="text-xs font-bold uppercase tracking-wider text-[#6E5A4B] block">Komisi</span>
+                          <span className="text-base font-extrabold text-[#6F4E37] font-mono">
+                            + Rp {txCommission.toLocaleString('id-ID')}
+                          </span>
+                        </div>
+                        {tx.tip_amount > 0 && (
+                          <div>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">Tip</span>
+                            <span className="text-sm font-extrabold text-emerald-700 font-mono">
+                              + Rp {tx.tip_amount.toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

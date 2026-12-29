@@ -730,6 +730,7 @@ export async function safeAddToQueue(mutationData, isMigration = false) {
     const metadata = mutationData.type === 'CREATE_TRANSACTION' ? {
       total_amount: Number(mutationData.payload?.total_amount) || 0,
       discount_amount: Number(mutationData.payload?.discount_amount) || 0,
+      tip_amount: Number(mutationData.payload?.tip_amount) || 0,
       customer_id: mutationData.payload?.customer_id || null,
       service_ids: mutationData.payload?.cart?.map(item => item.service_id) || [],
       payment_method: mutationData.payload?.payment_method || null,

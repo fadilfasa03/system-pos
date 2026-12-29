@@ -407,6 +407,7 @@ async function backgroundSyncFlush() {
           appointment_id: mut.payload.appointment_id || null,
           discount_id: mut.payload.discount_id || null,
           discount_amount: mut.payload.discount_amount || 0,
+          tip_amount: Math.max(0, Number(mut.payload.tip_amount) || 0),
           payment_method: mut.payload.payment_method,
           offline_sender: mut.payload.offline_sender || null,
           offline_media: mut.payload.offline_media || null,

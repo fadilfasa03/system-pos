@@ -139,6 +139,13 @@ export default function POSTerminalView({
     } catch (e) { }
     return '';
   });
+  const [tipAmountInput, setTipAmountInput] = useState<string>('');
+
+  useEffect(() => {
+    if (!selectedTherapistId && tipAmountInput) {
+      setTipAmountInput('');
+    }
+  }, [selectedTherapistId, tipAmountInput]);
 
   const activeTherapists = useMemo(
     () => therapists.filter((t) => t.is_active),
@@ -641,6 +648,10 @@ export default function POSTerminalView({
     const finalCustomerName = CHECKOUT_V2_ENABLED ? null : activeCustomer.name;
     const finalCustomerPhone = CHECKOUT_V2_ENABLED ? null : null;
 
+    const sanitizedTipAmount = selectedTherapistId
+      ? Math.max(0, Math.round(Number(tipAmountInput) || 0))
+      : 0;
+
     const tx: OfflineTransaction = {
       id: txId,
       session_id: sessionId,
@@ -654,6 +665,7 @@ export default function POSTerminalView({
       appointment_id: activeAppointmentId,
       discount_id: activeDiscount?.id || undefined,
       discount_amount: discountAmount,
+      tip_amount: sanitizedTipAmount,
       payment_method: paymentMethod,
       offline_sender: requiresOfflineVerification && offlineVerificationMode === 'sender' ? senderName.trim() : undefined,
       offline_media: requiresOfflineVerification && offlineVerificationMode === 'photo' && compressedImageMeta ? compressedImageMeta.base64 : undefined,
@@ -703,6 +715,7 @@ export default function POSTerminalView({
           appointment_id: tx.appointment_id || null,
           discount_id: tx.discount_id || null,
           discount_amount: tx.discount_amount,
+          tip_amount: tx.tip_amount || 0,
           payment_method: tx.payment_method,
           offline_sender: tx.offline_sender || null,
           offline_media: tx.offline_media || null,
@@ -956,6 +969,7 @@ export default function POSTerminalView({
     setIsCheckoutSuccessOpen(false);
     setCart([]);
     setSelectedTherapistId('');
+    setTipAmountInput('');
     setSenderName('');
     setCompressedImageMeta(null);
     setActiveAppointmentId(undefined);
@@ -1307,6 +1321,8 @@ export default function POSTerminalView({
             therapists={therapists}
             selectedTherapistId={selectedTherapistId}
             setSelectedTherapistId={setSelectedTherapistId}
+            tipAmountInput={tipAmountInput}
+            setTipAmountInput={setTipAmountInput}
             hasServiceInCart={hasServiceInCart}
             CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
             isCheckoutDisabled={isCheckoutDisabled}
@@ -1360,6 +1376,8 @@ export default function POSTerminalView({
                   therapists={therapists}
                   selectedTherapistId={selectedTherapistId}
                   setSelectedTherapistId={setSelectedTherapistId}
+                  tipAmountInput={tipAmountInput}
+                  setTipAmountInput={setTipAmountInput}
                   hasServiceInCart={hasServiceInCart}
                   CHECKOUT_V2_ENABLED={CHECKOUT_V2_ENABLED}
                   isCheckoutDisabled={isCheckoutDisabled}

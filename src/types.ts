@@ -135,6 +135,7 @@ export interface OfflineTransaction {
   appointment_id?: string; // Sourced from appointments.id (optional)
   discount_id?: string;    // Sourced from discounts.id (optional)
   discount_amount: number; // Recorded precise currency subtraction (mandatory)
+  tip_amount?: number;     // Tip opsional 100% hak kapster (tidak masuk omset/laci)
   payment_method: 'Cash' | 'QRIS' | 'Bank Transfer';
   offline_sender?: string; // Opsi A: nama pengirim
   offline_media?: string;  // Opsi B: base64 image (pre-upload)
